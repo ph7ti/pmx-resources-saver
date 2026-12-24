@@ -1,0 +1,133 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: es\n"
+
+msgid "Monitoramento"
+msgstr "Monitoreo"
+
+msgid "Automação"
+msgstr "Automatización"
+
+msgid "Administração"
+msgstr "Administración"
+
+msgid "Dashboard"
+msgstr "Panel"
+
+msgid "Recursos"
+msgstr "Recursos"
+
+msgid "Relatórios"
+msgstr "Informes"
+
+msgid "Regras"
+msgstr "Reglas"
+
+msgid "Whitelist"
+msgstr "Lista blanca"
+
+msgid "Overrides"
+msgstr "Excepciones"
+
+msgid "Holds"
+msgstr "Retenciones"
+
+msgid "Usuários"
+msgstr "Usuarios"
+
+msgid "Configurações"
+msgstr "Configuración"
+
+msgid "Auditoria"
+msgstr "Auditoría"
+
+msgid "Ajuda"
+msgstr "Ayuda"
+
+msgid "Recolher menu"
+msgstr "Contraer menú"
+
+msgid "Expandir/recolher menu"
+msgstr "Expandir/contraer menú"
+
+msgid "Sair"
+msgstr "Salir"
+
+msgid "Login"
+msgstr "Iniciar sesión"
+
+msgid "Acesse o painel de gerenciamento Proxmox VE."
+msgstr "Acceda al panel de gestión de Proxmox VE."
+
+msgid "Usuário"
+msgstr "Usuario"
+
+msgid "Senha"
+msgstr "Contraseña"
+
+msgid "Lembrar-me (14 dias)"
+msgstr "Recordarme (14 días)"
+
+msgid "Entrar"
+msgstr "Entrar"
+
+msgid "MODO DRY-RUN ATIVO"
+msgstr "MODO SIMULACIÓN ACTIVO"
+
+msgid "EXECUÇÃO AUTOMÁTICA ATIVA"
+msgstr "APAGADO AUTOMÁTICO ACTIVO"
+
+msgid "Total Recursos"
+msgstr "Total Recursos"
+
+msgid "Ligadas (running)"
+msgstr "Encendidas (running)"
+
+msgid "Desligadas (stopped)"
+msgstr "Apagadas (stopped)"
+
+msgid "Pausadas (paused)"
+msgstr "Pausadas (paused)"
+
+msgid "Elegíveis p/ desligar"
+msgstr "Elegibles p/ apagar"
+
+msgid "Notificação prévia"
+msgstr "Aviso previo"
+
+msgid "Recursos elegíveis para desligamento"
+msgstr "Recursos elegibles para apagado"
+
+msgid "Nome"
+msgstr "Nombre"
+
+msgid "Tipo"
+msgstr "Tipo"
+
+msgid "Motivo"
+msgstr "Motivo"
+
+msgid "Buscar nome ou owner..."
+msgstr "Buscar nombre o propietario..."
+
+msgid "Todos status"
+msgstr "Todos los estados"
+
+msgid "Todos tipos"
+msgstr "Todos los tipos"
+
+msgid "Todas regras"
+msgstr "Todas las reglas"
+
+msgid "Não elegíveis"
+msgstr "No elegibles"
+
+msgid "Filtrar"
+msgstr "Filtrar"
+
+msgid "Limpar"
+msgstr "Limpiar"
+
+msgid "Colunas"
+msgstr "Columnas"

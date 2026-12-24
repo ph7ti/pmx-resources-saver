@@ -1,29 +1,31 @@
 {% extends "web/base.html" %}
-{% block title %}Dashboard — pmx-resources-saver{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Dashboard" %} — pmx-resources-saver{% endblock %}
+{% block page_title %}{% trans "Dashboard" %}{% endblock %}
 {% block content %}
 <div class="row" style="justify-content:space-between; margin-bottom:14px;">
-  <h2 style="margin:0;">Dashboard</h2>
+  <h2 style="margin:0;">{% trans "Dashboard" %}</h2>
   {% if rule.dry_run %}
-    <span class="badge badge-warn">MODO DRY-RUN ATIVO</span>
+    <span class="badge badge-warn">{% trans "MODO DRY-RUN ATIVO" %}</span>
   {% else %}
-    <span class="badge badge-danger">EXECUÇÃO AUTOMÁTICA ATIVA</span>
+    <span class="badge badge-danger">{% trans "EXECUÇÃO AUTOMÁTICA ATIVA" %}</span>
   {% endif %}
 </div>
 
 <div class="grid">
-  <a class="kpi" href="{% url 'resources' %}" style="--tile-bg:var(--surface); --tile-border:var(--border); text-decoration:none; color:inherit;"><div class="label">Total Recursos</div><div class="value">{{ total }}</div></a>
-  <a class="kpi" href="{% url 'resources' %}?status=running" style="--tile-bg:var(--surface-sand); --tile-border:var(--border-chip); text-decoration:none; color:inherit;"><div class="label">Ligadas (running)</div><div class="value">{{ running }}</div></a>
-  <a class="kpi" href="{% url 'resources' %}?status=stopped" style="--tile-bg:var(--surface-mist); --tile-border:var(--border); text-decoration:none; color:inherit;"><div class="label">Desligadas (stopped)</div><div class="value">{{ stopped }}</div></a>
-  <a class="kpi" href="{% url 'resources' %}?status=paused" style="--tile-bg:var(--accent-apricot); --tile-border:transparent; --tile-ink:var(--ink-heading); --tile-muted:#5c3020; text-decoration:none; color:inherit;"><div class="label">Pausadas (paused)</div><div class="value">{{ paused }}</div></a>
-  <a class="kpi" href="{% url 'resources' %}?rule=eligible" style="--tile-bg:var(--plan-core); --tile-border:var(--accent-coral); --tile-ink:var(--ink-plan-core); --tile-muted:#8a3d27; text-decoration:none; color:inherit;"><div class="label">Elegíveis p/ desligar</div><div class="value">{{ eligible_count }}</div></a>
-  <a class="kpi" href="{% url 'resources' %}?rule=notify_due" style="--tile-bg:var(--plan-pro); --tile-border:var(--border-plan); --tile-ink:var(--ink-plan-pro); --tile-muted:#416282; text-decoration:none; color:inherit;"><div class="label">Notificação prévia</div><div class="value">{{ upcoming_count }}</div></a>
+  <a class="kpi" href="{% url 'resources' %}" style="--tile-bg:var(--surface); --tile-border:var(--border); text-decoration:none; color:inherit;"><div class="label">{% trans "Total Recursos" %}</div><div class="value">{{ total }}</div></a>
+  <a class="kpi" href="{% url 'resources' %}?status=running" style="--tile-bg:var(--surface-sand); --tile-border:var(--border-chip); text-decoration:none; color:inherit;"><div class="label">{% trans "Ligadas (running)" %}</div><div class="value">{{ running }}</div></a>
+  <a class="kpi" href="{% url 'resources' %}?status=stopped" style="--tile-bg:var(--surface-mist); --tile-border:var(--border); text-decoration:none; color:inherit;"><div class="label">{% trans "Desligadas (stopped)" %}</div><div class="value">{{ stopped }}</div></a>
+  <a class="kpi" href="{% url 'resources' %}?status=paused" style="--tile-bg:var(--accent-apricot); --tile-border:transparent; --tile-ink:var(--ink-heading); --tile-muted:#5c3020; text-decoration:none; color:inherit;"><div class="label">{% trans "Pausadas (paused)" %}</div><div class="value">{{ paused }}</div></a>
+  <a class="kpi" href="{% url 'resources' %}?rule=eligible" style="--tile-bg:var(--plan-core); --tile-border:var(--accent-coral); --tile-ink:var(--ink-plan-core); --tile-muted:#8a3d27; text-decoration:none; color:inherit;"><div class="label">{% trans "Elegíveis p/ desligar" %}</div><div class="value">{{ eligible_count }}</div></a>
+  <a class="kpi" href="{% url 'resources' %}?rule=notify_due" style="--tile-bg:var(--plan-pro); --tile-border:var(--border-plan); --tile-ink:var(--ink-plan-pro); --tile-muted:#416282; text-decoration:none; color:inherit;"><div class="label">{% trans "Notificação prévia" %}</div><div class="value">{{ upcoming_count }}</div></a>
 </div>
 
 <div class="card">
-  <h3 style="margin-top:0;">Recursos elegíveis para desligamento ({{ eligible_count }})</h3>
+  <h3 style="margin-top:0;">{% trans "Recursos elegíveis para desligamento" %} ({{ eligible_count }})</h3>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>VMID</th><th>Nome</th><th>Tipo</th><th>Node</th><th>Status</th><th>Owner</th><th>Motivo</th></tr></thead>
+      <thead><tr><th>VMID</th><th>{% trans "Nome" %}</th><th>{% trans "Tipo" %}</th><th>Node</th><th>Status</th><th>Owner</th><th>{% trans "Motivo" %}</th></tr></thead>
       <tbody>
         {% for ev in eligible_list %}
         <tr>

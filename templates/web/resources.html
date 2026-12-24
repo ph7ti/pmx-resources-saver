@@ -1,38 +1,39 @@
 {% extends "web/base.html" %}
-{% block title %}Recursos — pmx-resources-saver{% endblock %}
-{% block page_title %}Recursos{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Recursos" %} — pmx-resources-saver{% endblock %}
+{% block page_title %}{% trans "Recursos" %}{% endblock %}
 {% block content %}
 <div class="card">
   <form method="get" class="row" style="justify-content:space-between;">
     <div class="row">
-      <input type="text" name="q" value="{{ query }}" placeholder="Buscar nome ou owner...">
+      <input type="text" name="q" value="{{ query }}" placeholder="{% trans 'Buscar nome ou owner...' %}">
       <select name="status">
-        <option value="">Todos status</option>
+        <option value="">{% trans "Todos status" %}</option>
         <option value="running" {% if status_filter == 'running' %}selected{% endif %}>running</option>
         <option value="stopped" {% if status_filter == 'stopped' %}selected{% endif %}>stopped</option>
         <option value="paused" {% if status_filter == 'paused' %}selected{% endif %}>paused</option>
       </select>
       <select name="type">
-        <option value="">Todos tipos</option>
+        <option value="">{% trans "Todos tipos" %}</option>
         <option value="qemu" {% if type_filter == 'qemu' %}selected{% endif %}>VM</option>
         <option value="lxc" {% if type_filter == 'lxc' %}selected{% endif %}>Container</option>
       </select>
       <select name="rule">
-        <option value="">Todas regras</option>
-        <option value="eligible" {% if rule_filter == 'eligible' %}selected{% endif %}>Elegíveis p/ desligar</option>
-        <option value="not_eligible" {% if rule_filter == 'not_eligible' %}selected{% endif %}>Não elegíveis</option>
-        <option value="notify_due" {% if rule_filter == 'notify_due' %}selected{% endif %}>Notificação prévia</option>
+        <option value="">{% trans "Todas regras" %}</option>
+        <option value="eligible" {% if rule_filter == 'eligible' %}selected{% endif %}>{% trans "Elegíveis p/ desligar" %}</option>
+        <option value="not_eligible" {% if rule_filter == 'not_eligible' %}selected{% endif %}>{% trans "Não elegíveis" %}</option>
+        <option value="notify_due" {% if rule_filter == 'notify_due' %}selected{% endif %}>{% trans "Notificação prévia" %}</option>
         <option value="whitelist" {% if rule_filter == 'whitelist' %}selected{% endif %}>Whitelist</option>
         <option value="hold" {% if rule_filter == 'hold' %}selected{% endif %}>Hold</option>
         <option value="override" {% if rule_filter == 'override' %}selected{% endif %}>Override</option>
         <option value="template" {% if rule_filter == 'template' %}selected{% endif %}>Template</option>
         <option value="stopped" {% if rule_filter == 'stopped' %}selected{% endif %}>Stopped</option>
       </select>
-      <button type="submit">Filtrar</button>
-      <a class="btn btn-secondary" href="{% url 'resources' %}">Limpar</a>
+      <button type="submit">{% trans "Filtrar" %}</button>
+      <a class="btn btn-secondary" href="{% url 'resources' %}">{% trans "Limpar" %}</a>
     </div>
     <details style="position:relative;">
-      <summary class="btn btn-secondary btn-sm" style="list-style:none; cursor:pointer;">Colunas ▾</summary>
+      <summary class="btn btn-secondary btn-sm" style="list-style:none; cursor:pointer;">{% trans "Colunas" %} ▾</summary>
       <div class="card" style="position:absolute; right:0; top:38px; z-index:30; min-width:210px; padding:12px; display:flex; flex-direction:column; gap:6px; box-shadow:var(--shadow-2);">
         <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-vmid" checked> VMID</label>
         <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-name" checked> Nome</label>

@@ -1,5 +1,5 @@
-{% load static %}<!DOCTYPE html>
-<html lang="pt-br">
+{% load static i18n %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'pt-br' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -722,63 +722,63 @@
     </a>
     <nav class="sidebar-nav">
       {% with url_name=request.resolver_match.url_name %}
-      <div class="sidebar-group-label">Monitoramento</div>
+      <div class="sidebar-group-label">{% trans "Monitoramento" %}</div>
       <a href="{% url 'dashboard' %}" title="Dashboard" data-tooltip="Dashboard" class="sidebar-link {% if url_name == 'dashboard' %}active{% endif %}" {% if url_name == 'dashboard' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-        <span class="sidebar-label">Dashboard</span>
+        <span class="sidebar-label">{% trans "Dashboard" %}</span>
       </a>
-      <a href="{% url 'resources' %}" title="Recursos" data-tooltip="Recursos" class="sidebar-link {% if url_name == 'resources' %}active{% endif %}" {% if url_name == 'resources' %}aria-current="page"{% endif %}>
+      <a href="{% url 'resources' %}" title="{% trans 'Recursos' %}" data-tooltip="{% trans 'Recursos' %}" class="sidebar-link {% if url_name == 'resources' %}active{% endif %}" {% if url_name == 'resources' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
-        <span class="sidebar-label">Recursos</span>
+        <span class="sidebar-label">{% trans "Recursos" %}</span>
       </a>
-      <a href="{% url 'reports' %}" title="Relatórios" data-tooltip="Relatórios" class="sidebar-link {% if url_name == 'reports' %}active{% endif %}" {% if url_name == 'reports' %}aria-current="page"{% endif %}>
+      <a href="{% url 'reports' %}" title="{% trans 'Relatórios' %}" data-tooltip="{% trans 'Relatórios' %}" class="sidebar-link {% if url_name == 'reports' %}active{% endif %}" {% if url_name == 'reports' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-        <span class="sidebar-label">Relatórios</span>
+        <span class="sidebar-label">{% trans "Relatórios" %}</span>
       </a>
 
       <div class="sidebar-divider"></div>
-      <div class="sidebar-group-label">Automação</div>
-      <a href="{% url 'rules' %}" title="Regras" data-tooltip="Regras" class="sidebar-link {% if url_name == 'rules' %}active{% endif %}" {% if url_name == 'rules' %}aria-current="page"{% endif %}>
+      <div class="sidebar-group-label">{% trans "Automação" %}</div>
+      <a href="{% url 'rules' %}" title="{% trans 'Regras' %}" data-tooltip="{% trans 'Regras' %}" class="sidebar-link {% if url_name == 'rules' %}active{% endif %}" {% if url_name == 'rules' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-        <span class="sidebar-label">Regras</span>
+        <span class="sidebar-label">{% trans "Regras" %}</span>
       </a>
-      <a href="{% url 'whitelist' %}" title="Whitelist" data-tooltip="Whitelist" class="sidebar-link {% if url_name == 'whitelist' %}active{% endif %}" {% if url_name == 'whitelist' %}aria-current="page"{% endif %}>
+      <a href="{% url 'whitelist' %}" title="{% trans 'Whitelist' %}" data-tooltip="{% trans 'Whitelist' %}" class="sidebar-link {% if url_name == 'whitelist' %}active{% endif %}" {% if url_name == 'whitelist' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-        <span class="sidebar-label">Whitelist</span>
+        <span class="sidebar-label">{% trans "Whitelist" %}</span>
       </a>
-      <a href="{% url 'overrides' %}" title="Overrides" data-tooltip="Overrides" class="sidebar-link {% if url_name == 'overrides' %}active{% endif %}" {% if url_name == 'overrides' %}aria-current="page"{% endif %}>
+      <a href="{% url 'overrides' %}" title="{% trans 'Overrides' %}" data-tooltip="{% trans 'Overrides' %}" class="sidebar-link {% if url_name == 'overrides' %}active{% endif %}" {% if url_name == 'overrides' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M4.22 4.22l2.12 2.12"/><path d="M17.66 17.66l2.12 2.12"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
-        <span class="sidebar-label">Overrides</span>
+        <span class="sidebar-label">{% trans "Overrides" %}</span>
       </a>
-      <a href="{% url 'holds' %}" title="Holds" data-tooltip="Holds" class="sidebar-link {% if url_name == 'holds' %}active{% endif %}" {% if url_name == 'holds' %}aria-current="page"{% endif %}>
+      <a href="{% url 'holds' %}" title="{% trans 'Holds' %}" data-tooltip="{% trans 'Holds' %}" class="sidebar-link {% if url_name == 'holds' %}active{% endif %}" {% if url_name == 'holds' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
-        <span class="sidebar-label">Holds</span>
+        <span class="sidebar-label">{% trans "Holds" %}</span>
       </a>
 
       <div class="sidebar-divider"></div>
-      <div class="sidebar-group-label">Administração</div>
-      <a href="{% url 'users' %}" title="Usuários" data-tooltip="Usuários" class="sidebar-link {% if url_name == 'users' %}active{% endif %}" {% if url_name == 'users' %}aria-current="page"{% endif %}>
+      <div class="sidebar-group-label">{% trans "Administração" %}</div>
+      <a href="{% url 'users' %}" title="{% trans 'Usuários' %}" data-tooltip="{% trans 'Usuários' %}" class="sidebar-link {% if url_name == 'users' %}active{% endif %}" {% if url_name == 'users' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        <span class="sidebar-label">Usuários</span>
+        <span class="sidebar-label">{% trans "Usuários" %}</span>
       </a>
-      <a href="{% url 'settings' %}" title="Configurações" data-tooltip="Configurações" class="sidebar-link {% if url_name == 'settings' %}active{% endif %}" {% if url_name == 'settings' %}aria-current="page"{% endif %}>
+      <a href="{% url 'settings' %}" title="{% trans 'Configurações' %}" data-tooltip="{% trans 'Configurações' %}" class="sidebar-link {% if url_name == 'settings' %}active{% endif %}" {% if url_name == 'settings' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
-        <span class="sidebar-label">Configurações</span>
+        <span class="sidebar-label">{% trans "Configurações" %}</span>
       </a>
-      <a href="{% url 'audit' %}" title="Auditoria" data-tooltip="Auditoria" class="sidebar-link {% if url_name == 'audit' %}active{% endif %}" {% if url_name == 'audit' %}aria-current="page"{% endif %}>
+      <a href="{% url 'audit' %}" title="{% trans 'Auditoria' %}" data-tooltip="{% trans 'Auditoria' %}" class="sidebar-link {% if url_name == 'audit' %}active{% endif %}" {% if url_name == 'audit' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        <span class="sidebar-label">Auditoria</span>
+        <span class="sidebar-label">{% trans "Auditoria" %}</span>
       </a>
-      <a href="{% url 'help' %}" title="Ajuda" data-tooltip="Ajuda" class="sidebar-link {% if url_name == 'help' %}active{% endif %}" {% if url_name == 'help' %}aria-current="page"{% endif %}>
+      <a href="{% url 'help' %}" title="{% trans 'Ajuda' %}" data-tooltip="{% trans 'Ajuda' %}" class="sidebar-link {% if url_name == 'help' %}active{% endif %}" {% if url_name == 'help' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        <span class="sidebar-label">Ajuda</span>
+        <span class="sidebar-label">{% trans "Ajuda" %}</span>
       </a>
       {% endwith %}
     </nav>
     <div class="sidebar-footer">
-      <button type="button" class="sidebar-toggle-btn" id="sidebar-toggle" title="Expandir/recolher menu" aria-label="Expandir/recolher menu">
+      <button type="button" class="sidebar-toggle-btn" id="sidebar-toggle" title="{% trans 'Expandir/recolher menu' %}" aria-label="{% trans 'Expandir/recolher menu' %}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        <span class="sidebar-label">Recolher menu</span>
+        <span class="sidebar-label">{% trans "Recolher menu" %}</span>
       </button>
     </div>
   </aside>
@@ -806,7 +806,7 @@
           <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
         </button>
-        <a class="btn btn-secondary btn-sm" href="{% url 'logout' %}">Sair</a>
+        <a class="btn btn-secondary btn-sm" href="{% url 'logout' %}">{% trans "Sair" %}</a>
       </div>
     </header>
 {% else %}

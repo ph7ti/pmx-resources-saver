@@ -1,0 +1,133 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+msgid "Monitoramento"
+msgstr "Monitoring"
+
+msgid "Automação"
+msgstr "Automation"
+
+msgid "Administração"
+msgstr "Administration"
+
+msgid "Dashboard"
+msgstr "Dashboard"
+
+msgid "Recursos"
+msgstr "Resources"
+
+msgid "Relatórios"
+msgstr "Reports"
+
+msgid "Regras"
+msgstr "Rules"
+
+msgid "Whitelist"
+msgstr "Whitelist"
+
+msgid "Overrides"
+msgstr "Overrides"
+
+msgid "Holds"
+msgstr "Holds"
+
+msgid "Usuários"
+msgstr "Users"
+
+msgid "Configurações"
+msgstr "Settings"
+
+msgid "Auditoria"
+msgstr "Audit"
+
+msgid "Ajuda"
+msgstr "Help"
+
+msgid "Recolher menu"
+msgstr "Collapse menu"
+
+msgid "Expandir/recolher menu"
+msgstr "Expand/collapse menu"
+
+msgid "Sair"
+msgstr "Sign out"
+
+msgid "Login"
+msgstr "Login"
+
+msgid "Acesse o painel de gerenciamento Proxmox VE."
+msgstr "Sign in to the Proxmox VE management panel."
+
+msgid "Usuário"
+msgstr "Username"
+
+msgid "Senha"
+msgstr "Password"
+
+msgid "Lembrar-me (14 dias)"
+msgstr "Remember me (14 days)"
+
+msgid "Entrar"
+msgstr "Sign in"
+
+msgid "MODO DRY-RUN ATIVO"
+msgstr "DRY-RUN MODE ACTIVE"
+
+msgid "EXECUÇÃO AUTOMÁTICA ATIVA"
+msgstr "AUTO-SHUTDOWN ACTIVE"
+
+msgid "Total Recursos"
+msgstr "Total Resources"
+
+msgid "Ligadas (running)"
+msgstr "Running"
+
+msgid "Desligadas (stopped)"
+msgstr "Stopped"
+
+msgid "Pausadas (paused)"
+msgstr "Paused"
+
+msgid "Elegíveis p/ desligar"
+msgstr "Eligible for shutdown"
+
+msgid "Notificação prévia"
+msgstr "Pre-shutdown notice"
+
+msgid "Recursos elegíveis para desligamento"
+msgstr "Resources eligible for shutdown"
+
+msgid "Nome"
+msgstr "Name"
+
+msgid "Tipo"
+msgstr "Type"
+
+msgid "Motivo"
+msgstr "Reason"
+
+msgid "Buscar nome ou owner..."
+msgstr "Search name or owner..."
+
+msgid "Todos status"
+msgstr "All statuses"
+
+msgid "Todos tipos"
+msgstr "All types"
+
+msgid "Todas regras"
+msgstr "All rules"
+
+msgid "Não elegíveis"
+msgstr "Not eligible"
+
+msgid "Filtrar"
+msgstr "Filter"
+
+msgid "Limpar"
+msgstr "Clear"
+
+msgid "Colunas"
+msgstr "Columns"
