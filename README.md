@@ -5,7 +5,8 @@
   <p>
     <a href="README.md"><strong>English</strong></a> ·
     <a href="README.pt-BR.md">Português (BR)</a> ·
-    <a href="README.es.md">Español</a>
+    <a href="README.es.md">Español</a> ·
+    <a href="docs/README.md"><strong>User Manual</strong></a>
   </p>
   <p>
     <img alt="Version" src="https://img.shields.io/badge/version-v1.0.0-blue" />
