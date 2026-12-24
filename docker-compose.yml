@@ -1,0 +1,29 @@
+services:
+  web:
+    build: .
+    container_name: pmx-resources-saver-web
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./data:/app/data
+      - ./db.sqlite3:/app/db.sqlite3
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py init_app &&
+             exec gunicorn config.wsgi:application --bind 0.0.0.0:8443 --workers 2 --threads 2 --timeout 60 --access-logfile - --error-logfile -"
+
+  scheduler:
+    build: .
+    container_name: pmx-resources-saver-scheduler
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      - web
+    volumes:
+      - ./data:/app/data
+      - ./db.sqlite3:/app/db.sqlite3
+    command: ["python", "manage.py", "run_scheduler"]

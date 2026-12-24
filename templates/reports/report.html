@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <title>Relatório pmx-resources-saver ({{ window_days }} dias)</title>
+  <style>
+    @page {
+      size: A4 landscape;
+      margin: 10mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 9px;
+      color: #1e293b;
+      margin: 0;
+      padding: 12px;
+      background: #ffffff;
+    }
+    h1 { font-size: 16px; margin: 0 0 4px; color: #0f172a; }
+    .meta { color: #64748b; margin-bottom: 12px; font-size: 10px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 4px 5px;
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    th {
+      background: #f1f5f9;
+      font-size: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #334155;
+    }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    .col-vmid { width: 5%; }
+    .col-name { width: 17%; }
+    .col-status { width: 7%; }
+    .col-owner { width: 18%; }
+    .col-born { width: 9%; }
+    .col-changed { width: 16%; }
+    .col-up { width: 6%; }
+    .col-down { width: 6%; }
+    .col-cnt { width: 4%; text-align: center; }
+    @media screen {
+      body { font-size: 12px; padding: 20px; }
+      th { font-size: 11px; }
+      .col-cnt { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <h1>pmx-resources-saver — Relatório de Recursos ({{ window_days }} dias)</h1>
+  <div class="meta">Gerado em {{ generated_at|date:"Y-m-d H:i:s" }} — Total: {{ rows|length }} recursos</div>
+  <table>
+    <thead>
+      <tr>
+        <th class="col-vmid">VMID</th>
+        <th class="col-name">Nome</th>
+        <th class="col-status">Status</th>
+        <th class="col-owner">Owner</th>
+        <th class="col-born">Born</th>
+        <th class="col-changed">Changed by</th>
+        <th class="col-up">Uptime</th>
+        <th class="col-down">Downtime</th>
+        <th class="col-cnt">Start</th>
+        <th class="col-cnt">Pause</th>
+        <th class="col-cnt">Shut</th>
+        <th class="col-cnt">Stop</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="col-vmid">{{ r.vmid }}</td>
+        <td class="col-name">{{ r.name }}</td>
+        <td class="col-status">{{ r.status }}</td>
+        <td class="col-owner">{{ r.owner }}</td>
+        <td class="col-born">{{ r.born }}</td>
+        <td class="col-changed">{{ r.changed_by }}</td>
+        <td class="col-up">{{ r.uptime }}</td>
+        <td class="col-down">{{ r.downtime }}</td>
+        <td class="col-cnt">{{ r.count_start }}</td>
+        <td class="col-cnt">{{ r.count_pause }}</td>
+        <td class="col-cnt">{{ r.count_shutdown }}</td>
+        <td class="col-cnt">{{ r.count_stop }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

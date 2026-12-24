@@ -1,0 +1,61 @@
+{% extends "web/base.html" %}
+{% block title %}Regras — pmx-resources-saver{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="row" style="justify-content:space-between;">
+    <h2 style="margin:0;">Regras Globais de Desligamento</h2>
+    {% if is_admin %}
+    <div class="row">
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="collect"><button class="btn btn-secondary" type="submit">Coletar agora</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="dry_run"><button class="btn btn-warn" type="submit">Executar Dry-Run</button></form>
+    </div>
+    {% endif %}
+  </div>
+  <form method="post" style="margin-top:16px;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save">
+    <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
+      <label class="field">Máximo de dias (running/paused)
+        <input type="number" name="default_max_days" value="{{ rule.default_max_days }}" min="1" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Modo de agendamento
+        <select name="schedule_mode" {% if not is_admin %}disabled{% endif %}>
+          <option value="fixed_time" {% if rule.schedule_mode == 'fixed_time' %}selected{% endif %}>Horário fixo</option>
+          <option value="times_per_day" {% if rule.schedule_mode == 'times_per_day' %}selected{% endif %}>X vezes ao dia</option>
+        </select>
+      </label>
+      <label class="field">Horário fixo
+        <input type="time" name="schedule_time" value="{{ rule.schedule_time|time:'H:i' }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Verificações por dia (X vezes/dia)
+        <input type="number" name="checks_per_day" value="{{ rule.checks_per_day }}" min="1" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Início da janela
+        <input type="time" name="window_start" value="{{ rule.window_start|time:'H:i' }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Fim da janela
+        <input type="time" name="window_end" value="{{ rule.window_end|time:'H:i' }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Intervalo de coleta (min)
+        <input type="number" name="collector_interval_min" value="{{ rule.collector_interval_min }}" min="1" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Timeout shutdown (seg)
+        <input type="number" name="shutdown_timeout_sec" value="{{ rule.shutdown_timeout_sec }}" min="10" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Notificação prévia (horas antes)
+        <input type="number" name="notify_before_hours" value="{{ rule.notify_before_hours }}" min="0" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Retry máximo (tentativas)
+        <input type="number" name="retry_max_attempts" value="{{ rule.retry_max_attempts }}" min="1" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Intervalo retry (min)
+        <input type="number" name="retry_interval_min" value="{{ rule.retry_interval_min }}" min="1" {% if not is_admin %}disabled{% endif %}>
+      </label>
+    </div>
+    <div style="margin-top:14px;" class="row">
+      <label class="row"><input type="checkbox" name="dry_run" {% if rule.dry_run %}checked{% endif %} {% if not is_admin %}disabled{% endif %}> Modo Dry-Run (simulação sem desligar)</label>
+      {% if is_admin %}<button type="submit">Salvar regras</button>{% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

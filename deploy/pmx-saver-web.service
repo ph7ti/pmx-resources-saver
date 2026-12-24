@@ -1,0 +1,22 @@
+[Unit]
+Description=pmx-resources-saver Web GUI & API (Gunicorn HTTPS)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/pmx-resources-saver
+EnvironmentFile=/opt/pmx-resources-saver/.env
+ExecStart=/opt/pmx-resources-saver/.venv/bin/gunicorn config.wsgi:application \
+  --bind 0.0.0.0:8443 \
+  --workers 2 \
+  --threads 2 \
+  --timeout 60 \
+  --certfile=/opt/pmx-resources-saver/certs/server.crt \
+  --keyfile=/opt/pmx-resources-saver/certs/server.key \
+  --access-logfile - \
+  --error-logfile -
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

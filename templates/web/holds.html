@@ -1,0 +1,35 @@
+{% extends "web/base.html" %}
+{% block title %}Holds — pmx-resources-saver{% endblock %}
+{% block content %}
+{% if is_operator %}
+<div class="card">
+  <h3 style="margin-top:0;">Aplicar Hold Temporário</h3>
+  <form method="post" class="form-grid">
+    {% csrf_token %}
+    <label class="field">Recurso
+      <select name="vmid" required>
+        {% for r in resources %}<option value="{{ r.vmid }}">{{ r.vmid }} — {{ r.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field">Duração (horas)<input type="number" name="hours" value="24" min="1" required></label>
+    <label class="field">Motivo<input type="text" name="reason" required></label>
+    <div style="display:flex; align-items:flex-end;"><button type="submit">Aplicar</button></div>
+  </form>
+</div>
+{% endif %}
+<div class="card">
+  <h3 style="margin-top:0;">Holds temporários</h3>
+  <table>
+    <thead><tr><th>VMID</th><th>Nome</th><th>Até</th><th>Motivo</th><th>Criado por</th><th>Status</th>{% if is_operator %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+      {% for h in holds %}
+      <tr>
+        <td>{{ h.resource.vmid }}</td><td>{{ h.resource.name }}</td><td>{{ h.until|date:"Y-m-d H:i" }}</td><td>{{ h.reason }}</td><td>{{ h.created_by }}</td>
+        <td>{% if h.is_active %}<span class="badge badge-warn">ativo</span>{% else %}<span class="badge">expirado</span>{% endif %}</td>
+        {% if is_operator %}<td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ h.id }}"><button class="btn btn-danger btn-sm" type="submit">Remover</button></form></td>{% endif %}
+      </tr>
+      {% empty %}<tr><td colspan="7" style="color:var(--muted);">Nenhum hold registrado.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

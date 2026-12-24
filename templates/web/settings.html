@@ -1,0 +1,135 @@
+{% extends "web/base.html" %}
+{% block title %}Configurações — pmx-resources-saver{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+    <h2 style="margin:0;">Conexão com o Cluster Proxmox VE</h2>
+    {% if cfg.last_test_at %}
+      {% if cfg.last_test_ok %}
+        <span class="badge badge-ok">Último teste OK ({{ cfg.last_test_at|date:"Y-m-d H:i:s" }})</span>
+      {% else %}
+        <span class="badge badge-danger">Falha no último teste ({{ cfg.last_test_at|date:"Y-m-d H:i:s" }})</span>
+      {% endif %}
+    {% else %}
+      <span class="badge">Ainda não testado</span>
+    {% endif %}
+  </div>
+
+  {% if cfg.last_test_message %}
+    <div class="msg {% if cfg.last_test_ok %}msg-success{% else %}msg-error{% endif %}">
+      {{ cfg.last_test_message }}
+    </div>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-grid">
+      <label class="field">Host / URL do Proxmox
+        <input type="text" name="host" value="{{ cfg.host }}" placeholder="https://10.1.201.12 ou https://lab.somosagility.com.br" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Porta
+        <input type="number" name="port" value="{{ cfg.port }}" min="1" max="65535" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">API Token ID (user@realm!token)
+        <input type="text" name="token_id" value="{{ cfg.token_id }}" placeholder="otimizador@pve!pmx-saver" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">API Token Secret {% if has_secret %}(salvo — deixe em branco para manter){% endif %}
+        <input type="password" name="token_secret" placeholder="{% if has_secret %}••••••••••••{% else %}Cole o secret aqui{% endif %}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Timeout da API (segundos)
+        <input type="number" name="timeout_sec" value="{{ cfg.timeout_sec }}" min="2" step="1" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="row" style="align-self:end; padding-bottom:6px;">
+        <input type="checkbox" name="verify_ssl" {% if cfg.verify_ssl %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+        Validar certificado SSL
+      </label>
+    </div>
+
+    {% if is_admin %}
+    <div class="row" style="margin-top:16px;">
+      <button type="submit" name="action" value="save">Salvar configurações</button>
+      <button type="submit" name="action" value="save_and_test" class="btn btn-warn">Salvar e Testar Conexão</button>
+      <button type="submit" name="action" value="test" class="btn btn-secondary">Testar Conexão</button>
+      <button type="submit" name="action" value="collect" class="btn btn-secondary">Coletar agora</button>
+    </div>
+    {% endif %}
+  </form>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+    <h3 style="margin:0;">Provedores de Autenticação (Proxmox VE &amp; AD/LDAP)</h3>
+    <a class="btn btn-secondary btn-sm" href="{% url 'mfa-setup' %}">Configurar meu MFA (TOTP)</a>
+  </div>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_auth">
+    <div class="form-grid">
+      <label class="row" style="align-self:end; padding-bottom:6px;">
+        <input type="checkbox" name="proxmox_auth_enabled" {% if auth_cfg.proxmox_auth_enabled %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+        Autenticação via Proxmox VE
+      </label>
+      <label class="field">Realm padrão Proxmox
+        <input type="text" name="proxmox_default_realm" value="{{ auth_cfg.proxmox_default_realm }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Role padrão Proxmox
+        <select name="proxmox_default_role" {% if not is_admin %}disabled{% endif %}>
+          <option value="viewer" {% if auth_cfg.proxmox_default_role == 'viewer' %}selected{% endif %}>viewer</option>
+          <option value="operator" {% if auth_cfg.proxmox_default_role == 'operator' %}selected{% endif %}>operator</option>
+          <option value="admin" {% if auth_cfg.proxmox_default_role == 'admin' %}selected{% endif %}>admin</option>
+        </select>
+      </label>
+      <label class="row" style="align-self:end; padding-bottom:6px;">
+        <input type="checkbox" name="ldap_enabled" {% if auth_cfg.ldap_enabled %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+        Autenticação via AD / OpenLDAP
+      </label>
+      <label class="field">Servidor LDAP
+        <input type="text" name="ldap_host" value="{{ auth_cfg.ldap_host }}" placeholder="ldap.empresa.local" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Porta LDAP
+        <input type="number" name="ldap_port" value="{{ auth_cfg.ldap_port }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="row" style="align-self:end; padding-bottom:6px;">
+        <input type="checkbox" name="ldap_use_ssl" {% if auth_cfg.ldap_use_ssl %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+        LDAP sobre SSL (LDAPS)
+      </label>
+      <label class="field">Bind DN (opcional)
+        <input type="text" name="ldap_bind_dn" value="{{ auth_cfg.ldap_bind_dn }}" placeholder="CN=svc,OU=Users,DC=empresa,DC=local" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Bind Password {% if has_ldap_secret %}(salva — em branco mantém){% endif %}
+        <input type="password" name="ldap_bind_password" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Base DN
+        <input type="text" name="ldap_base_dn" value="{{ auth_cfg.ldap_base_dn }}" placeholder="DC=empresa,DC=local" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Filtro de usuário
+        <input type="text" name="ldap_user_filter" value="{{ auth_cfg.ldap_user_filter }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Role padrão LDAP
+        <select name="ldap_default_role" {% if not is_admin %}disabled{% endif %}>
+          <option value="viewer" {% if auth_cfg.ldap_default_role == 'viewer' %}selected{% endif %}>viewer</option>
+          <option value="operator" {% if auth_cfg.ldap_default_role == 'operator' %}selected{% endif %}>operator</option>
+          <option value="admin" {% if auth_cfg.ldap_default_role == 'admin' %}selected{% endif %}>admin</option>
+        </select>
+      </label>
+    </div>
+    {% if is_admin %}
+    <div class="row" style="margin-top:16px;">
+      <button type="submit">Salvar provedores de autenticação</button>
+      <button type="submit" name="action" value="test_proxmox_auth" class="btn btn-secondary">Testar Proxmox Auth</button>
+      <button type="submit" name="action" value="test_ldap_auth" class="btn btn-secondary">Testar AD/LDAP</button>
+    </div>
+    {% endif %}
+  </form>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Dicas de Diagnóstico</h3>
+  <ul style="color:var(--muted); margin:0; padding-left:18px; line-height:1.7;">
+    <li>Se usar domínio com proxy reverso HTTPS (ex.: <code>https://proxmox.exemplo.com</code>), utilize a porta <strong>443</strong>.</li>
+    <li>Se usar IP direto de um node Proxmox (ex.: <code>https://192.0.2.10</code>), utilize a porta <strong>8006</strong>.</li>
+    <li>Para certificados self-signed no laboratório, mantenha <strong>Validar certificado SSL</strong> desmarcado.</li>
+    <li>Permissões mínimas necessárias para o token: <code>VM.Audit</code>, <code>VM.PowerMgmt</code>, <code>Sys.Audit</code>.</li>
+  </ul>
+</div>
+{% endblock %}

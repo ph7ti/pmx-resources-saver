@@ -1,0 +1,34 @@
+{% extends "web/base.html" %}
+{% block title %}Overrides — pmx-resources-saver{% endblock %}
+{% block content %}
+{% if is_admin %}
+<div class="card">
+  <h3 style="margin-top:0;">Novo Override por VMID</h3>
+  <form method="post" class="form-grid">
+    {% csrf_token %}
+    <label class="field">Recurso
+      <select name="vmid" required>
+        {% for r in resources %}<option value="{{ r.vmid }}">{{ r.vmid }} — {{ r.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field">Máximo de dias (override)<input type="number" name="max_days_override" value="7" min="1" required></label>
+    <label class="field">Nota<input type="text" name="note"></label>
+    <div style="display:flex; align-items:flex-end;"><button type="submit">Salvar</button></div>
+  </form>
+</div>
+{% endif %}
+<div class="card">
+  <h3 style="margin-top:0;">Overrides ativos</h3>
+  <table>
+    <thead><tr><th>VMID</th><th>Nome</th><th>Max dias</th><th>Nota</th><th>Atualizado por</th>{% if is_admin %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+      {% for o in overrides %}
+      <tr>
+        <td>{{ o.resource.vmid }}</td><td>{{ o.resource.name }}</td><td>{{ o.max_days_override }}</td><td>{{ o.note }}</td><td>{{ o.updated_by }}</td>
+        {% if is_admin %}<td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ o.id }}"><button class="btn btn-danger btn-sm" type="submit">Remover</button></form></td>{% endif %}
+      </tr>
+      {% empty %}<tr><td colspan="6" style="color:var(--muted);">Nenhum override cadastrado.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

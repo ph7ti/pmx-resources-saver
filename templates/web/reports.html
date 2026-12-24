@@ -1,0 +1,98 @@
+{% extends "web/base.html" %}
+{% block title %}Relatórios — pmx-resources-saver{% endblock %}
+{% block content %}
+<div class="card">
+  <h3 style="margin-top:0;">Gerar relatório sob demanda (sem retenção em disco)</h3>
+  <form method="get" action="{% url 'report-download' %}" target="_blank" class="row">
+    <select name="window_days">
+      {% for w in windows %}
+        <option value="{{ w }}" {% if w == 7 %}selected{% endif %}>Últimos {{ w }} dia(s)</option>
+      {% endfor %}
+    </select>
+    <select name="format">
+      <option value="html">HTML</option>
+      <option value="pdf">PDF</option>
+      <option value="csv">CSV</option>
+    </select>
+    <button type="submit">Gerar / Baixar</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Agendamentos (semanal / mensal)</h3>
+  {% if is_admin %}
+  <form method="post" class="form-grid" style="margin-bottom:14px;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_schedule">
+    <label class="field">Nome<input type="text" name="name" placeholder="Semanal Lab" required></label>
+    <label class="field">Periodicidade
+      <select name="periodicity"><option value="weekly">Semanal</option><option value="monthly">Mensal</option></select>
+    </label>
+    <label class="field">Dias da semana (0=Seg..6=Dom)<input type="text" name="weekdays" value="0"></label>
+    <label class="field">Horário<input type="time" name="run_time" value="08:00"></label>
+    <label class="field">Janela (dias)
+      <select name="window_days">{% for w in windows %}<option value="{{ w }}">{{ w }}d</option>{% endfor %}</select>
+    </label>
+    <label class="field">Formato
+      <select name="format"><option value="html">HTML</option><option value="pdf">PDF</option><option value="csv">CSV</option></select>
+    </label>
+    <label class="field">Destinatários (vírgula)<input type="text" name="recipients" placeholder="ops@empresa.com"></label>
+    <div style="display:flex; align-items:flex-end;"><button type="submit">Agendar</button></div>
+  </form>
+  {% endif %}
+  <table>
+    <thead><tr><th>Nome</th><th>Periodicidade</th><th>Janela</th><th>Formato</th><th>Horário</th><th>Destinatários</th>{% if is_admin %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+      {% for s in schedules %}
+      <tr>
+        <td>{{ s.name }}</td><td>{{ s.periodicity }}</td><td>{{ s.window_days }}d</td><td>{{ s.format }}</td>
+        <td>{{ s.run_time|time:"H:i" }}</td><td>{{ s.recipients }}</td>
+        {% if is_admin %}<td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_schedule"><input type="hidden" name="id" value="{{ s.id }}"><button class="btn btn-danger btn-sm" type="submit">Remover</button></form></td>{% endif %}
+      </tr>
+      {% empty %}<tr><td colspan="7" style="color:var(--muted);">Nenhum agendamento configurado.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if is_admin %}
+<div class="card">
+  <div class="row" style="justify-content:space-between;">
+    <h3 style="margin:0;">Configurações de Notificação (SMTP / Webhook)</h3>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="send_pre_shutdown"><button class="btn btn-warn btn-sm" type="submit">Disparar alertas prévios</button></form>
+  </div>
+  <form method="post" style="margin-top:12px;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_notifications">
+    <div class="form-grid">
+      <label class="row"><input type="checkbox" name="smtp_enabled" {% if notif_cfg.smtp_enabled %}checked{% endif %}> SMTP ativo</label>
+      <label class="field">SMTP Host<input type="text" name="smtp_host" value="{{ notif_cfg.smtp_host }}"></label>
+      <label class="field">SMTP Porta<input type="number" name="smtp_port" value="{{ notif_cfg.smtp_port }}"></label>
+      <label class="row"><input type="checkbox" name="smtp_use_tls" {% if notif_cfg.smtp_use_tls %}checked{% endif %}> Usar TLS</label>
+      <label class="field">SMTP Usuário<input type="text" name="smtp_user" value="{{ notif_cfg.smtp_user }}"></label>
+      <label class="field">SMTP Senha (em branco mantém)<input type="password" name="smtp_password"></label>
+      <label class="field">Remetente<input type="email" name="smtp_from" value="{{ notif_cfg.smtp_from }}"></label>
+      <label class="field">Destinatários padrão<input type="text" name="default_recipients" value="{{ notif_cfg.default_recipients }}"></label>
+      <label class="row"><input type="checkbox" name="webhook_enabled" {% if notif_cfg.webhook_enabled %}checked{% endif %}> Webhook ativo</label>
+      <label class="field">Webhook URL<input type="url" name="webhook_url" value="{{ notif_cfg.webhook_url }}"></label>
+    </div>
+    <div class="row" style="margin-top:12px;">
+      <button type="submit">Salvar notificações</button>
+      <button type="submit" name="action" value="test_smtp" class="btn btn-secondary">Testar SMTP</button>
+      <button type="submit" name="action" value="test_webhook" class="btn btn-secondary">Testar Webhook</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3 style="margin-top:0;">Notificações recentes</h3>
+  <table>
+    <thead><tr><th>Quando</th><th>Tipo</th><th>Canal</th><th>Destinatário</th><th>Status</th><th>Assunto</th></tr></thead>
+    <tbody>
+      {% for n in recent_notifs %}
+      <tr><td>{{ n.sent_at|date:"Y-m-d H:i" }}</td><td>{{ n.notification_type }}</td><td>{{ n.channel }}</td><td title="{{ n.recipient }}" style="max-width:340px; word-break:break-all;">{{ n.recipient|truncatechars:60 }}</td><td>{{ n.status }}</td><td>{{ n.subject }}</td></tr>
+      {% empty %}<tr><td colspan="6" style="color:var(--muted);">Sem notificações registradas.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

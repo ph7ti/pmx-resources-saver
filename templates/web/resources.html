@@ -1,0 +1,159 @@
+{% extends "web/base.html" %}
+{% block title %}Recursos — pmx-resources-saver{% endblock %}
+{% block page_title %}Recursos{% endblock %}
+{% block content %}
+<div class="card">
+  <form method="get" class="row" style="justify-content:space-between;">
+    <div class="row">
+      <input type="text" name="q" value="{{ query }}" placeholder="Buscar nome ou owner...">
+      <select name="status">
+        <option value="">Todos status</option>
+        <option value="running" {% if status_filter == 'running' %}selected{% endif %}>running</option>
+        <option value="stopped" {% if status_filter == 'stopped' %}selected{% endif %}>stopped</option>
+        <option value="paused" {% if status_filter == 'paused' %}selected{% endif %}>paused</option>
+      </select>
+      <select name="type">
+        <option value="">Todos tipos</option>
+        <option value="qemu" {% if type_filter == 'qemu' %}selected{% endif %}>VM</option>
+        <option value="lxc" {% if type_filter == 'lxc' %}selected{% endif %}>Container</option>
+      </select>
+      <select name="rule">
+        <option value="">Todas regras</option>
+        <option value="eligible" {% if rule_filter == 'eligible' %}selected{% endif %}>Elegíveis p/ desligar</option>
+        <option value="not_eligible" {% if rule_filter == 'not_eligible' %}selected{% endif %}>Não elegíveis</option>
+        <option value="notify_due" {% if rule_filter == 'notify_due' %}selected{% endif %}>Notificação prévia</option>
+        <option value="whitelist" {% if rule_filter == 'whitelist' %}selected{% endif %}>Whitelist</option>
+        <option value="hold" {% if rule_filter == 'hold' %}selected{% endif %}>Hold</option>
+        <option value="override" {% if rule_filter == 'override' %}selected{% endif %}>Override</option>
+        <option value="template" {% if rule_filter == 'template' %}selected{% endif %}>Template</option>
+        <option value="stopped" {% if rule_filter == 'stopped' %}selected{% endif %}>Stopped</option>
+      </select>
+      <button type="submit">Filtrar</button>
+      <a class="btn btn-secondary" href="{% url 'resources' %}">Limpar</a>
+    </div>
+    <details style="position:relative;">
+      <summary class="btn btn-secondary btn-sm" style="list-style:none; cursor:pointer;">Colunas ▾</summary>
+      <div class="card" style="position:absolute; right:0; top:38px; z-index:30; min-width:210px; padding:12px; display:flex; flex-direction:column; gap:6px; box-shadow:var(--shadow-2);">
+        <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-vmid" checked> VMID</label>
+        <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-name" checked> Nome</label>
+        <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-type"> Tipo / Node</label>
+        <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-status" checked> Status</label>
+        <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-owner" checked> Owner</label>
+        <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-changed"> Changed by</label>
+        <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-born"> Criado em</label>
+        <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-modified"> Última modificação</label>
+        <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-counters"> Contadores</label>
+        <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-rule" checked> Regra</label>
+        {% if is_operator %}
+        <label class="row" style="font-size:13px;"><input type="checkbox" class="col-toggle" data-col="col-actions" checked> Ações</label>
+        {% endif %}
+      </div>
+    </details>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table id="resources-table">
+      <thead>
+        <tr>
+          <th class="col-vmid">VMID</th>
+          <th class="col-name">Nome</th>
+          <th class="col-type">Tipo/Node</th>
+          <th class="col-status">Status</th>
+          <th class="col-owner">Owner</th>
+          <th class="col-changed">Changed by</th>
+          <th class="col-born">Criado em</th>
+          <th class="col-modified">Última modificação</th>
+          <th class="col-counters">Contadores (S/P/Sh/St)</th>
+          <th class="col-rule">Regra</th>
+          {% if is_operator %}<th class="col-actions">Ações</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r, ev in rows %}
+        <tr>
+          <td class="col-vmid">{{ r.vmid }}</td>
+          <td class="col-name">{{ r.name }}{% if r.is_template %} <span class="badge">template</span>{% endif %}</td>
+          <td class="col-type">{% if r.resource_type == 'qemu' %}VM{% else %}Container{% endif %} / {{ r.node }}</td>
+          <td class="col-status">
+            {% if r.status == 'running' %}<span class="badge badge-ok">running</span>
+            {% elif r.status == 'paused' %}<span class="badge badge-warn">paused</span>
+            {% else %}<span class="badge">{{ r.status }}</span>{% endif %}
+          </td>
+          <td class="col-owner">
+            {% if is_operator %}
+            <form method="post" class="row" style="gap:4px; flex-wrap:nowrap;">
+              {% csrf_token %}
+              <input type="hidden" name="vmid" value="{{ r.vmid }}">
+              <input type="hidden" name="action" value="update_owner">
+              <input type="text" name="owner" value="{{ r.owner }}" style="width:150px; padding:4px 8px;">
+              <button class="btn btn-secondary btn-sm" type="submit">OK</button>
+            </form>
+            {% else %}{{ r.owner }}{% endif %}
+          </td>
+          <td class="col-changed">{{ r.changed_by }}</td>
+          <td class="col-born">{{ r.born_at|date:"Y-m-d H:i"|default:"-" }}</td>
+          <td class="col-modified">{{ r.last_action_at|date:"Y-m-d H:i"|default:"-" }}</td>
+          <td class="col-counters">{% if r.counter %}{{ r.counter.count_start }}/{{ r.counter.count_pause }}/{{ r.counter.count_shutdown }}/{{ r.counter.count_stop }}{% else %}-{% endif %}</td>
+          <td class="col-rule">
+            {% if ev %}
+              {% if ev.eligible %}<span class="badge badge-danger">elegível</span>
+              {% elif ev.source == 'whitelist' %}<span class="badge badge-info">whitelist</span>
+              {% elif ev.source == 'hold' %}<span class="badge badge-warn">hold</span>
+              {% else %}<span class="badge">{{ ev.source }}</span>{% endif %}
+            {% endif %}
+          </td>
+          {% if is_operator %}
+          <td class="col-actions" style="white-space:nowrap;">
+            <div style="display:inline-flex; gap:6px; align-items:center; flex-wrap:nowrap;">
+              <form method="post" style="margin:0;">{% csrf_token %}<input type="hidden" name="vmid" value="{{ r.vmid }}"><input type="hidden" name="action" value="hold"><input type="hidden" name="hours" value="24"><button class="btn btn-warn btn-sm" type="submit">Hold 24h</button></form>
+              {% if r.status != 'stopped' and not r.is_template %}
+              <form method="post" style="margin:0;">{% csrf_token %}<input type="hidden" name="vmid" value="{{ r.vmid }}"><input type="hidden" name="action" value="shutdown"><button class="btn btn-danger btn-sm" type="submit">Shutdown</button></form>
+              {% elif r.status == 'stopped' and not r.is_template %}
+              <form method="post" style="margin:0;">{% csrf_token %}<input type="hidden" name="vmid" value="{{ r.vmid }}"><input type="hidden" name="action" value="start"><button class="btn btn-sm" type="submit">Start</button></form>
+              {% endif %}
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var DEFAULT_COLS = ['col-vmid', 'col-name', 'col-status', 'col-owner', 'col-rule', 'col-actions'];
+    var KEY = 'pmx-resources-cols';
+    var saved;
+    try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
+    var activeCols = Array.isArray(saved) ? saved : DEFAULT_COLS;
+
+    function applyCols(cols) {
+      document.querySelectorAll('.col-toggle').forEach(function (cb) {
+        var col = cb.dataset.col;
+        var show = cols.indexOf(col) !== -1;
+        cb.checked = show;
+        document.querySelectorAll('#resources-table .' + col).forEach(function (el) {
+          el.style.display = show ? '' : 'none';
+        });
+      });
+    }
+
+    document.querySelectorAll('.col-toggle').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        var next = [];
+        document.querySelectorAll('.col-toggle').forEach(function (c) {
+          if (c.checked) next.push(c.dataset.col);
+        });
+        localStorage.setItem(KEY, JSON.stringify(next));
+        applyCols(next);
+      });
+    });
+
+    applyCols(activeCols);
+  })();
+</script>
+{% endblock %}

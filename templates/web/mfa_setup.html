@@ -1,0 +1,42 @@
+{% extends "web/base.html" %}
+{% block title %}MFA TOTP — pmx-resources-saver{% endblock %}
+{% block content %}
+<div class="card" style="max-width:600px;">
+  <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+    <h2 style="margin:0;">Autenticação Multifator (MFA TOTP)</h2>
+    {% if mfa.enabled %}
+      <span class="badge badge-ok">MFA Ativo</span>
+    {% else %}
+      <span class="badge badge-warn">MFA Inativo</span>
+    {% endif %}
+  </div>
+
+  {% if mfa.enabled %}
+    <p style="color:var(--muted);">
+      Sua conta está protegida por código temporário de 6 dígitos (TOTP) no login.
+    </p>
+    <form method="post" style="margin-top:16px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="disable">
+      <button type="submit" class="btn btn-danger">Desativar MFA</button>
+    </form>
+  {% else %}
+    <p style="color:var(--muted);">
+      Adicione esta conta no seu aplicativo autenticador (Google Authenticator, Authy, FreeOTP, Bitwarden) usando a chave abaixo:
+    </p>
+    <div class="card" style="background:var(--surface-2); margin:12px 0;">
+      <div style="font-size:12px; color:var(--muted);">Chave secreta (Base32)</div>
+      <div style="font-family:monospace; font-size:18px; font-weight:700; letter-spacing:2px; margin-top:4px; word-break:break-all;">{{ mfa.secret }}</div>
+      <div style="font-size:11px; color:var(--muted); margin-top:8px; word-break:break-all;">URI: <code>{{ otpauth_uri }}</code></div>
+    </div>
+    <form method="post" class="row" style="margin-top:12px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="enable">
+      <label class="field">Confirme com o código de 6 dígitos
+        <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
+      </label>
+      <button type="submit" style="align-self:flex-end;">Ativar MFA</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

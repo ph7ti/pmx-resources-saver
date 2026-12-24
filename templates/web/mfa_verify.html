@@ -1,0 +1,20 @@
+{% extends "web/base.html" %}
+{% block title %}Verificação MFA — pmx-resources-saver{% endblock %}
+{% block content %}
+<div class="card" style="max-width:400px; margin:80px auto;">
+  <h2 style="margin-top:0;">Verificação MFA</h2>
+  <p style="color:var(--muted); margin-top:-6px;">
+    Informe o código de 6 dígitos do aplicativo autenticador para <strong>{{ pending_username }}</strong>.
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <label class="field">Código TOTP (6 dígitos)
+        <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autofocus>
+      </label>
+      <button type="submit">Verificar e entrar</button>
+      <a class="btn btn-secondary" style="text-align:center;" href="{% url 'login' %}">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

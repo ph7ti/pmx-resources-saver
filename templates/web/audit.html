@@ -1,0 +1,73 @@
+{% extends "web/base.html" %}
+{% block title %}Auditoria — pmx-resources-saver{% endblock %}
+{% block content %}
+<div class="card">
+  <form method="get" class="row" style="justify-content:space-between;">
+    <div class="row">
+      <label class="row" style="color:var(--muted); font-size:13px;">Registros por página:
+        <select name="per_page" onchange="this.form.submit()">
+          {% for size in page_sizes %}
+            <option value="{{ size }}" {% if per_page == size %}selected{% endif %}>{{ size }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <a class="btn btn-secondary btn-sm" href="{% url 'audit-export' %}?target=audit&format=csv&limit={{ per_page }}">Auditoria CSV</a>
+      <a class="btn btn-secondary btn-sm" href="{% url 'audit-export' %}?target=audit&format=json&limit={{ per_page }}">Auditoria JSON</a>
+      <a class="btn btn-secondary btn-sm" href="{% url 'audit-export' %}?target=actions&format=csv&limit={{ per_page }}">Ações CSV</a>
+      <a class="btn btn-secondary btn-sm" href="{% url 'audit-export' %}?target=actions&format=json&limit={{ per_page }}">Ações JSON</a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+    <h3 style="margin:0;">Auditoria do Serviço</h3>
+    <span class="badge badge-info">{{ audit_logs.paginator.count }} total | Página {{ audit_logs.number }} de {{ audit_logs.paginator.num_pages }}</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Quando</th><th>Ator</th><th>Ação</th><th>Entidade</th><th>IP</th></tr></thead>
+      <tbody>
+        {% for a in audit_logs %}
+        <tr><td>{{ a.timestamp|date:"Y-m-d H:i:s" }}</td><td>{{ a.actor }}</td><td>{{ a.action }}</td><td>{{ a.entity }}</td><td>{{ a.ip_address|default:"-" }}</td></tr>
+        {% empty %}<tr><td colspan="5" style="color:var(--muted);">Sem registros.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="row" style="justify-content:flex-end; margin-top:10px;">
+    {% if audit_logs.has_previous %}
+      <a class="btn btn-secondary btn-sm" href="?per_page={{ per_page }}&audit_page={{ audit_logs.previous_page_number }}&action_page={{ action_logs.number }}">Anterior</a>
+    {% endif %}
+    {% if audit_logs.has_next %}
+      <a class="btn btn-secondary btn-sm" href="?per_page={{ per_page }}&audit_page={{ audit_logs.next_page_number }}&action_page={{ action_logs.number }}">Próxima</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+    <h3 style="margin:0;">Histórico de Ações em Recursos</h3>
+    <span class="badge badge-info">{{ action_logs.paginator.count }} total | Página {{ action_logs.number }} de {{ action_logs.paginator.num_pages }}</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Quando</th><th>VMID</th><th>Ação</th><th>Ator</th><th>Origem</th><th>Status</th><th>Motivo</th></tr></thead>
+      <tbody>
+        {% for l in action_logs %}
+        <tr><td>{{ l.timestamp|date:"Y-m-d H:i:s" }}</td><td>{{ l.vmid|default:"-" }}</td><td>{{ l.action }}</td><td>{{ l.actor }}</td><td>{{ l.source }}</td><td>{{ l.status }}</td><td>{{ l.reason }}</td></tr>
+        {% empty %}<tr><td colspan="7" style="color:var(--muted);">Sem registros.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="row" style="justify-content:flex-end; margin-top:10px;">
+    {% if action_logs.has_previous %}
+      <a class="btn btn-secondary btn-sm" href="?per_page={{ per_page }}&audit_page={{ audit_logs.number }}&action_page={{ action_logs.previous_page_number }}">Anterior</a>
+    {% endif %}
+    {% if action_logs.has_next %}
+      <a class="btn btn-secondary btn-sm" href="?per_page={{ per_page }}&audit_page={{ audit_logs.number }}&action_page={{ action_logs.next_page_number }}">Próxima</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

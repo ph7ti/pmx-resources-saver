@@ -1,0 +1,117 @@
+{% extends "web/base.html" %}
+{% block title %}Whitelist — pmx-resources-saver{% endblock %}
+{% block content %}
+{% if is_admin %}
+<div class="card">
+  <h3 style="margin-top:0;">Adicionar à Whitelist</h3>
+  <form method="post" class="form-grid">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <label class="field">Selecionar VM / Container (opcional)
+      <select id="wl-resource-select" onchange="if(this.value){document.getElementById('wl-vmid-start').value=this.value;}">
+        <option value="">— Escolher do ambiente —</option>
+        {% for r in resources %}
+          <option value="{{ r.vmid }}">{{ r.vmid }} — {{ r.name }} ({% if r.resource_type == 'qemu' %}VM{% else %}Container{% endif %})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">VMID início<input id="wl-vmid-start" type="number" name="vmid_start" required></label>
+    <label class="field">VMID fim (opcional)<input type="number" name="vmid_end"></label>
+    <label class="field">Expiração (ISO)<input type="text" name="expires_at" placeholder="2027-01-31T23:59:59Z"></label>
+    <label class="field">Justificativa<input type="text" name="justification" required></label>
+    <div style="display:flex; align-items:flex-end;"><button type="submit">Adicionar</button></div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+    <h3 style="margin:0;">Entradas de Whitelist</h3>
+    <div class="row">
+      <a class="btn btn-secondary btn-sm" href="{% url 'whitelist-export' %}?format=yaml">Exportar YAML</a>
+      <a class="btn btn-secondary btn-sm" href="{% url 'whitelist-export' %}?format=json">Exportar JSON</a>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID/Faixa</th><th>Justificativa</th><th>Expira em</th><th>Criado por</th><th>Status</th>{% if is_admin %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for e in entries %}
+        <tr>
+          <td>{{ e.vmid_start }}{% if e.vmid_end %}–{{ e.vmid_end }}{% endif %}</td>
+          <td>{{ e.justification }}</td>
+          <td>{{ e.expires_at|date:"Y-m-d H:i" }}</td>
+          <td>{{ e.created_by }}</td>
+          <td>{% if e.is_active %}<span class="badge badge-ok">ativa</span>{% else %}<span class="badge badge-danger">expirada</span>{% endif %}</td>
+          {% if is_admin %}
+          <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ e.id }}"><button class="btn btn-danger btn-sm" type="submit">Remover</button></form></td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" style="color:var(--muted);">Nenhuma entrada cadastrada.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if is_admin %}
+<div class="card">
+  <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+    <h3 style="margin:0;">Importar YAML / JSON</h3>
+    <div class="row">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="fillWhitelistTemplate('yaml')">Gerar modelo YAML</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="fillWhitelistTemplate('json')">Gerar modelo JSON</button>
+    </div>
+  </div>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="import">
+    <textarea id="whitelist-import-content" name="content" rows="8" style="width:100%; font-family:monospace;" placeholder="whitelist:&#10;  - vmid_start: 162&#10;    justification: Laboratorio fixo&#10;    expires_at: 2027-06-30T23:59:59Z"></textarea>
+    <div style="margin-top:8px;" class="row">
+      <select id="whitelist-import-format" name="format"><option value="auto">Auto</option><option value="yaml">YAML</option><option value="json">JSON</option></select>
+      <button type="submit">Importar</button>
+    </div>
+  </form>
+</div>
+<script>
+  function fillWhitelistTemplate(fmt) {
+    var ta = document.getElementById('whitelist-import-content');
+    var sel = document.getElementById('whitelist-import-format');
+    if (fmt === 'json') {
+      ta.value = JSON.stringify({
+        whitelist: [
+          {
+            vmid_start: 162,
+            vmid_end: null,
+            justification: "Motivo da proteção",
+            expires_at: "2027-06-30T23:59:59Z"
+          },
+          {
+            vmid_start: 200,
+            vmid_end: 205,
+            justification: "Faixa reservada",
+            expires_at: "2027-12-31T23:59:59Z"
+          }
+        ]
+      }, null, 2);
+      sel.value = 'json';
+    } else {
+      ta.value = [
+        "whitelist:",
+        "  - vmid_start: 162",
+        "    vmid_end: null",
+        '    justification: "Motivo da proteção"',
+        '    expires_at: "2027-06-30T23:59:59Z"',
+        "  - vmid_start: 200",
+        "    vmid_end: 205",
+        '    justification: "Faixa reservada"',
+        '    expires_at: "2027-12-31T23:59:59Z"'
+      ].join("\n");
+      sel.value = 'yaml';
+    }
+    ta.focus();
+  }
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+[Unit]
+Description=pmx-resources-saver Scheduler (Collector + Rules + Notifications)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/pmx-resources-saver
+EnvironmentFile=/opt/pmx-resources-saver/.env
+ExecStart=/opt/pmx-resources-saver/.venv/bin/python manage.py run_scheduler
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

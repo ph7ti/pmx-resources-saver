@@ -1,0 +1,63 @@
+{% extends "web/base.html" %}
+{% block title %}Ajuda — pmx-resources-saver{% endblock %}
+{% block page_title %}Ajuda{% endblock %}
+{% block content %}
+<div class="card">
+  <h2 style="margin-top:0;">Guia Rápido — pmx-resources-saver</h2>
+  <p style="color:var(--muted); margin-top:-4px;">
+    Documentação simplificada de uso e configuração da ferramenta de gerenciamento de recursos para Proxmox VE.
+  </p>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">1. Conexão com o Proxmox VE (Configurações)</h3>
+  <ul style="line-height:1.7;">
+    <li>Crie um API Token dedicado no Proxmox com as permissões mínimas necessárias: <code>VM.Audit</code>, <code>VM.PowerMgmt</code>, <code>Sys.Audit</code>.</li>
+    <li>Em <strong>Configurações</strong>, informe o Host (porta <code>8006</code> para acesso direto ao node ou <code>443</code> atrás de proxy reverso), o Token ID (<code>usuario@realm!token</code>) e o Secret.</li>
+    <li>Para certificados self-signed em laboratório, deixe <strong>Validar certificado SSL</strong> desmarcado.</li>
+    <li>Use <strong>Salvar e Testar Conexão</strong> para validar versão do Proxmox, nodes online e quantidade de recursos.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">2. Regras de Desligamento e Precedência</h3>
+  <p>A avaliação segue sempre esta ordem de prioridade (da maior para a menor):</p>
+  <ol style="line-height:1.7;">
+    <li><strong>Whitelist ativa</strong>: protege um VMID ou faixa de IDs até a data de expiração (exige justificativa).</li>
+    <li><strong>Hold temporário</strong>: pausa a regra por N horas sem alterar a whitelist (ideal para testes pontuais).</li>
+    <li><strong>Override por VMID</strong>: define um limite individual de <em>Y dias</em> diferente do padrão global.</li>
+    <li><strong>Regra global</strong>: limite padrão de dias — medido por <em>uptime</em> (ligadas) e por <em>downtime</em> (pausadas).</li>
+  </ol>
+  <p style="color:var(--muted); margin-bottom:0;">
+    <strong>Dica:</strong> mantenha o <strong>Modo Dry-Run</strong> ativo inicialmente para simular e revisar os recursos elegíveis em <em>Auditoria</em> antes de habilitar desligamentos automáticos. Templates são sempre ignorados.
+  </p>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">3. Recursos, Owner e Ações</h3>
+  <ul style="line-height:1.7;">
+    <li>O campo <strong>Owner</strong> é preenchido automaticamente com o primeiro usuário (não-serviço) que criou ou interagiu com o recurso em <code>/cluster/tasks</code>, e pode ser alterado manualmente por operadores/admins.</li>
+    <li>Use o botão <strong>Colunas ▾</strong> para mostrar ou ocultar colunas adicionais (suas escolhas ficam salvas no navegador).</li>
+    <li>Clique em qualquer card KPI no <strong>Dashboard</strong> para abrir <strong>Recursos</strong> já filtrado.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">4. Relatórios e Notificações (SMTP / Teams)</h3>
+  <ul style="line-height:1.7;">
+    <li>Relatórios sob demanda em <strong>HTML</strong>, <strong>PDF</strong> (A4 paisagem) e <strong>CSV</strong> abrem em uma nova aba sem retenção de arquivos em disco.</li>
+    <li>Para <strong>Microsoft Teams via Power Automate</strong>, basta colar a URL do gatilho HTTP (<code>powerplatform.com</code> / <code>logic.azure.com</code>): o sistema envia automaticamente no formato <strong>Adaptive Card v1.4</strong>.</li>
+    <li>Use os botões <strong>Testar SMTP</strong> e <strong>Testar Webhook</strong> para validar a entrega.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">5. Usuários, Roles, Autenticação e MFA</h3>
+  <ul style="line-height:1.7;">
+    <li><strong>Perfis (roles)</strong>: <code>admin</code> (tudo), <code>operator</code> (ações manuais, holds e edição de owner) e <code>viewer</code> (somente leitura/relatórios).</li>
+    <li>Provedores <strong>Proxmox Auth</strong> e <strong>AD/OpenLDAP</strong> podem ser configurados e testados em <strong>Configurações</strong>. Usuários importados têm a role gerenciada em <strong>Usuários</strong>.</li>
+    <li>Cada usuário pode ativar <strong>MFA TOTP</strong> em <em>Configurações → Configurar meu MFA (TOTP)</em>.</li>
+    <li>Métricas Prometheus disponíveis em <code>/metrics</code>.</li>
+  </ul>
+</div>
+{% endblock %}

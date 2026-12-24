@@ -1,0 +1,30 @@
+{% extends "web/base.html" %}
+{% block title %}Login — pmx-resources-saver{% endblock %}
+{% block content %}
+<div style="position:relative; max-width:440px; margin:84px auto;">
+  <div style="position:absolute; inset:-24px; border-radius:40px; background:radial-gradient(circle at 50% 45%, rgba(255,177,153,0.45), rgba(255,118,77,0.12) 48%, transparent 72%); filter:blur(18px); z-index:0; pointer-events:none;"></div>
+  <div class="card" style="position:relative; z-index:1; padding:34px; border-radius:var(--r-xxl); border-color:var(--border-card); background:var(--surface);">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+      <span style="display:inline-block; width:28px; height:28px; border-radius:var(--r-sm); background:var(--accent);"></span>
+      <span class="mono-kicker">Proxmox VE</span>
+    </div>
+    <h2 style="margin:0 0 8px; color:var(--ink-display); font-size:32px; letter-spacing:-0.04em;">pmx-resources-saver</h2>
+    <p style="color:var(--muted); margin:0 0 24px; font-size:14px;">Acesse o painel de gerenciamento de recursos.</p>
+    <form method="post">
+      {% csrf_token %}
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <label class="field">Usuário
+          <input type="text" name="username" required autofocus>
+        </label>
+        <label class="field">Senha
+          <input type="password" name="password" required>
+        </label>
+        <label class="row" style="color:var(--muted); font-size:13px;">
+          <input type="checkbox" name="remember"> Lembrar-me (14 dias)
+        </label>
+        <button type="submit" style="width:100%; height:44px; margin-top:4px;">Entrar →</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

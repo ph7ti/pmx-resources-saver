@@ -1,0 +1,71 @@
+from django.contrib import admin
+
+from .models import (
+    ActionLog,
+    AuditLog,
+    AuthProviderConfig,
+    CollectorState,
+    Counter,
+    GlobalRule,
+    NotificationConfig,
+    NotificationLog,
+    ProxmoxConfig,
+    ReportSchedule,
+    Resource,
+    ResourceRuleOverride,
+    StatusSnapshot,
+    TemporaryHold,
+    UserMFA,
+    WhitelistEntry,
+)
+
+
+@admin.register(Resource)
+class ResourceAdmin(admin.ModelAdmin):
+    list_display = (
+        "vmid",
+        "name",
+        "resource_type",
+        "node",
+        "status",
+        "owner",
+        "changed_by",
+        "uptime_sec",
+        "downtime_sec",
+        "is_template",
+        "present_in_cluster",
+    )
+    list_filter = ("resource_type", "status", "node", "is_template", "present_in_cluster")
+    search_fields = ("vmid", "name", "owner", "changed_by")
+
+
+@admin.register(Counter)
+class CounterAdmin(admin.ModelAdmin):
+    list_display = ("resource", "count_start", "count_pause", "count_shutdown", "count_stop", "updated_at")
+
+
+@admin.register(StatusSnapshot)
+class StatusSnapshotAdmin(admin.ModelAdmin):
+    list_display = ("resource", "status", "uptime_sec", "downtime_sec", "granularity", "collected_at")
+    list_filter = ("status", "granularity")
+
+
+@admin.register(ActionLog)
+class ActionLogAdmin(admin.ModelAdmin):
+    list_display = ("timestamp", "vmid", "action", "actor", "tokenid", "is_service_token", "source", "status")
+    list_filter = ("action", "source", "is_service_token")
+    search_fields = ("vmid", "actor", "upid")
+
+
+admin.site.register(GlobalRule)
+admin.site.register(ResourceRuleOverride)
+admin.site.register(WhitelistEntry)
+admin.site.register(TemporaryHold)
+admin.site.register(AuditLog)
+admin.site.register(CollectorState)
+admin.site.register(ReportSchedule)
+admin.site.register(NotificationConfig)
+admin.site.register(NotificationLog)
+admin.site.register(ProxmoxConfig)
+admin.site.register(AuthProviderConfig)
+admin.site.register(UserMFA)
