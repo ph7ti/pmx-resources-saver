@@ -63,7 +63,7 @@ Ambientes de testes e laboratório em Proxmox VE acumulam VMs e LXCs ligados por
 Recursos recomendados: **1 vCPU / 512 MB RAM / 8 GB disco** (`unprivileged=1`, `nesting=1`, DHCP ou IP fixo).
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/ph7ti/pmx-resources-saver/main/deploy/install.sh)"
+bash -c "$(wget -qO- https://raw.githubusercontent.com/ph7ti/pmx-resources-saver/main/deploy/install.sh)"
 ```
 
 O script instala dependências (incluindo libs do WeasyPrint), cria `.venv`, gera `.env` e certificado TLS self-signed (`certs/`), executa `migrate`, `collectstatic`, `init_app` e ativa `pmx-saver-web.service` (Gunicorn HTTPS na porta `:8443`) e `pmx-saver-scheduler.service`.

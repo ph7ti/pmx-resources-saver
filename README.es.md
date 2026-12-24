@@ -48,7 +48,7 @@ Los entornos de prueba y laboratorio en Proxmox VE suelen acumular VMs y LXCs en
 Recursos recomendados: **1 vCPU / 512 MB RAM / 8 GB disco** (`unprivileged=1`, `nesting=1`).
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/ph7ti/pmx-resources-saver/main/deploy/install.sh)"
+bash -c "$(wget -qO- https://raw.githubusercontent.com/ph7ti/pmx-resources-saver/main/deploy/install.sh)"
 ```
 
 Cree su usuario administrador:

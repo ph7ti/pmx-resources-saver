@@ -30,8 +30,9 @@ Recommended container specs:
 Run the installer inside the container:
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/ph7ti/pmx-resources-saver/main/deploy/install.sh)"
+bash -c "$(wget -qO- https://raw.githubusercontent.com/ph7ti/pmx-resources-saver/main/deploy/install.sh)"
 ```
+*(Debian 12 standard LXC templates ship with `wget` instead of `curl`; `install.sh` installs `curl` afterwards.)*
 
 What `install.sh` performs:
 1. Installs Python, venv, Git, OpenSSL, and WeasyPrint system libraries (`libpango`, `libharfbuzz`, etc.).
@@ -83,6 +84,20 @@ bash /opt/pmx-resources-saver/deploy/install.sh
 3. For self-signed lab certificates, leave **Validate SSL certificate** unchecked.
 4. Click **Save & Test Connection** — verify the version, online nodes, and guest count.
 5. Click **Collect now** to perform your first read-only inventory import.
+
+## External Databases (PostgreSQL & MariaDB)
+
+SQLite is used by default. To switch to **PostgreSQL** or **MariaDB** (for example, provisioned via [Community Scripts](https://github.com/community-scripts/ProxmoxVE)), set `DATABASE_URL` in `.env` and run `migrate` + `init_app`:
+
+```bash
+# PostgreSQL
+DATABASE_URL=postgresql://pmx_user:STRONG_PASSWORD@192.0.2.20:5432/pmx_saver
+
+# MariaDB / MySQL
+DATABASE_URL=mariadb://pmx_user:STRONG_PASSWORD@192.0.2.21:3306/pmx_saver
+```
+
+> Make sure `listen_addresses = '*'` (PostgreSQL + `pg_hba.conf`) or `bind-address = 0.0.0.0` (MariaDB) is configured and **restart** the database service (not just reload).
 
 ## Updating an Existing LXC / VM Installation
 

@@ -83,7 +83,7 @@ pmx-resources-saver/
 Recommended resources: **1 vCPU / 512 MB RAM / 8 GB disk** (`unprivileged=1`, `nesting=1`, DHCP or static IP).
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/ph7ti/pmx-resources-saver/main/deploy/install.sh)"
+bash -c "$(wget -qO- https://raw.githubusercontent.com/ph7ti/pmx-resources-saver/main/deploy/install.sh)"
 ```
 
 The script automatically installs dependencies (including WeasyPrint libs), creates `.venv`, generates `.env` and a self-signed TLS certificate (`certs/`), runs migrations, `collectstatic`, `init_app`, and enables `pmx-saver-web.service` (Gunicorn HTTPS on `:8443`) and `pmx-saver-scheduler.service`.
