@@ -21,5 +21,10 @@ urlpatterns = [
     path("settings/proxmox/test/", views.ProxmoxTestConnectionAPIView.as_view(), name="api-settings-proxmox-test"),
     path("actions/", views.ActionLogListAPIView.as_view(), name="api-actions"),
     path("audit/", views.AuditLogListAPIView.as_view(), name="api-audit"),
+    path("capacity/growth/", views.CapacityGrowthAPIView.as_view(), name="api-capacity-growth"),
+    path("capacity/changes/", views.CapacityChangesAPIView.as_view(), name="api-capacity-changes"),
+    path("consumption/", views.ConsumptionAPIView.as_view(), name="api-consumption"),
+    path("standby/", views.StandbyAPIView.as_view(), name="api-standby"),
+    path("deletions/", views.ScheduledDeletionListAPIView.as_view(), name="api-deletions"),
     path("", include(router.urls)),
 ]

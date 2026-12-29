@@ -1,0 +1,152 @@
+{% extends "web/base.html" %}
+{% block title %}Consumo & Standby — pmx-resources-saver{% endblock %}
+{% block page_title %}Consumo & Standby{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between; margin-bottom:16px;">
+  <div>
+    <h2 style="margin:0;">Top Consumidores & Eficiência (Standby)</h2>
+    <span style="color:var(--muted); font-size:13px;">Compare recursos alocados vs uso real e identifique VMs/Containers ociosos.</span>
+  </div>
+  <div class="row">
+    <a href="?group_by=node" class="btn btn-sm {% if group_by == 'node' %}{% else %}btn-secondary{% endif %}">Agrupar por Node</a>
+    <a href="?group_by=owner" class="btn btn-sm {% if group_by == 'owner' %}{% else %}btn-secondary{% endif %}">Agrupar por Owner</a>
+    <a href="?group_by=tags" class="btn btn-sm {% if group_by == 'tags' %}{% else %}btn-secondary{% endif %}">Agrupar por Tags</a>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="kpi">
+    <div class="label">Grupos ({{ group_by }})</div>
+    <div class="value">{{ total_groups }}</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Total vCPU Alocado</div>
+    <div class="value">{{ total_vcpu }}</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Total RAM Alocada</div>
+    <div class="value">{{ total_ram_alloc }} GB</div>
+  </div>
+  <div class="kpi" style="--tile-bg:var(--plan-core); --tile-border:var(--accent-apricot); --tile-ink:var(--ink-plan-core);">
+    <div class="label">Em Standby (CPU &lt; {{ rule.standby_cpu_threshold_pct }}%)</div>
+    <div class="value">{{ standby_count }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+    <div>
+      <h3 style="margin:0;">Recursos em Standby / Ociosidade</h3>
+      <span style="font-size:12px; color:var(--muted);">
+        Critério atual: CPU média &lt; <strong>{{ rule.standby_cpu_threshold_pct }}%</strong> por ≥ <strong>{{ rule.standby_min_hours }}h</strong> —
+        Desligamento automático: {% if rule.standby_enabled %}<span class="badge badge-warn">Ativo</span>{% else %}<span class="badge">Desativado</span>{% endif %}
+      </span>
+    </div>
+    <a href="{% url 'rules' %}" class="btn btn-sm btn-secondary">Ajustar regra de standby</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>VMID</th>
+          <th>Nome</th>
+          <th>Node</th>
+          <th>Owner</th>
+          <th>CPU Média</th>
+          <th>RAM Média</th>
+          <th>Janela / Amostras</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in standby_rows %}
+        <tr>
+          <td><strong>{{ s.resource.vmid }}</strong></td>
+          <td>{{ s.resource.name|default:s.resource.proxmox_id }}</td>
+          <td>{{ s.resource.node }}</td>
+          <td>{{ s.resource.owner|default:"desconhecido" }}</td>
+          <td><strong>{{ s.avg_cpu_pct }}%</strong></td>
+          <td>
+            {{ s.avg_mem_pct }}%
+            {% if s.guest_agent_warning %}
+              <span class="badge badge-warn" title="QEMU sem Guest Agent costuma reportar quase 100% da RAM alocada.">Sem Guest Agent?</span>
+            {% endif %}
+          </td>
+          <td>{{ s.hours_observed }}h ({{ s.samples }} amostras)</td>
+          <td>
+            {% if s.in_standby %}
+              <span class="badge badge-danger">Standby</span>
+            {% else %}
+              <span class="badge badge-ok">Normal</span>
+            {% endif %}
+            <div style="font-size:11px; color:var(--muted); margin-top:3px;">{{ s.reason }}</div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" style="color:var(--muted);">Nenhuma VM/Container em execução com métricas coletadas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% for g in groups %}
+<div class="card">
+  <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+    <div>
+      <h3 style="margin:0;">{{ g.group_key }}</h3>
+      <span style="font-size:12px; color:var(--muted);">
+        {{ g.count }} recurso(s) ({{ g.running_count }} em execução) • {{ g.total_vcpu }} vCPU •
+        RAM {{ g.total_ram_used_gb }} / {{ g.total_ram_alloc_gb }} GB ({{ g.eff_ram_pct }}% uso real) •
+        Disco {{ g.total_disk_gb }} GB • CPU média ligadas: {{ g.avg_cpu_pct }}%
+      </span>
+    </div>
+    <span class="badge badge-info">{{ g.total_ram_alloc_gb }} GB RAM</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>VMID</th>
+          <th>Nome</th>
+          <th>Tipo</th>
+          <th>Node</th>
+          <th>Owner</th>
+          <th>Status</th>
+          <th>CPU (Uso / vCPU)</th>
+          <th>RAM (Uso / Aloc.)</th>
+          <th>Disco</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in g.items %}
+        <tr>
+          <td><strong>{{ item.vmid }}</strong></td>
+          <td>{{ item.name }}</td>
+          <td>{{ item.type_label }}</td>
+          <td>{{ item.node }}</td>
+          <td>{{ item.owner }}</td>
+          <td>
+            <span class="badge {% if item.status == 'running' %}badge-ok{% elif item.status == 'paused' %}badge-warn{% endif %}">{{ item.status }}</span>
+          </td>
+          <td>{{ item.cpu_pct }}% / {{ item.maxcpu }} vCPU</td>
+          <td>
+            <div>{{ item.mem_used_gb }} / {{ item.mem_alloc_gb }} GB ({{ item.mem_eff_pct }}%)</div>
+            <div style="height:5px; background:var(--surface-chip); border-radius:99px; overflow:hidden; margin-top:4px; max-width:160px;">
+              <div style="height:100%; width:{{ item.mem_eff_pct|floatformat:0 }}%; max-width:100%; background:{% if item.mem_eff_pct < 20 %}var(--accent-coral){% else %}var(--accent-blue){% endif %};"></div>
+            </div>
+            {% if item.guest_agent_warning %}
+              <div style="font-size:11px; color:var(--accent-ember); margin-top:2px;">Possível falta de QEMU Guest Agent</div>
+            {% endif %}
+          </td>
+          <td>{{ item.disk_alloc_gb }} GB</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% empty %}
+<div class="card"><p style="color:var(--muted); margin:0;">Nenhum recurso encontrado no inventário.</p></div>
+{% endfor %}
+{% endblock %}

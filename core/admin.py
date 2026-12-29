@@ -4,16 +4,24 @@ from .models import (
     ActionLog,
     AuditLog,
     AuthProviderConfig,
+    CapacityAlertConfig,
+    ClusterDailyCapacity,
     CollectorState,
     Counter,
+    ExtensionToken,
     GlobalRule,
+    NodeSnapshot,
     NotificationConfig,
     NotificationLog,
     ProxmoxConfig,
     ReportSchedule,
     Resource,
+    ResourceMetricSnapshot,
     ResourceRuleOverride,
+    ResourceSpecChange,
+    ScheduledDeletion,
     StatusSnapshot,
+    StorageSnapshot,
     TemporaryHold,
     UserMFA,
     WhitelistEntry,
@@ -69,3 +77,11 @@ admin.site.register(NotificationLog)
 admin.site.register(ProxmoxConfig)
 admin.site.register(AuthProviderConfig)
 admin.site.register(UserMFA)
+admin.site.register(NodeSnapshot)
+admin.site.register(StorageSnapshot)
+admin.site.register(ResourceMetricSnapshot)
+admin.site.register(ResourceSpecChange)
+admin.site.register(ClusterDailyCapacity)
+admin.site.register(CapacityAlertConfig)
+admin.site.register(ScheduledDeletion)
+admin.site.register(ExtensionToken)

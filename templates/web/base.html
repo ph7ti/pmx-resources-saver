@@ -731,6 +731,14 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
         <span class="sidebar-label">{% trans "Recursos" %}</span>
       </a>
+      <a href="{% url 'consumption' %}" title="{% trans 'Consumo & Standby' %}" data-tooltip="{% trans 'Consumo & Standby' %}" class="sidebar-link {% if url_name == 'consumption' %}active{% endif %}" {% if url_name == 'consumption' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+        <span class="sidebar-label">{% trans "Consumo" %}</span>
+      </a>
+      <a href="{% url 'capacity' %}" title="{% trans 'Capacidade' %}" data-tooltip="{% trans 'Capacidade' %}" class="sidebar-link {% if url_name == 'capacity' %}active{% endif %}" {% if url_name == 'capacity' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+        <span class="sidebar-label">{% trans "Capacidade" %}</span>
+      </a>
       <a href="{% url 'reports' %}" title="{% trans 'Relatórios' %}" data-tooltip="{% trans 'Relatórios' %}" class="sidebar-link {% if url_name == 'reports' %}active{% endif %}" {% if url_name == 'reports' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
         <span class="sidebar-label">{% trans "Relatórios" %}</span>
@@ -753,6 +761,10 @@
       <a href="{% url 'holds' %}" title="{% trans 'Holds' %}" data-tooltip="{% trans 'Holds' %}" class="sidebar-link {% if url_name == 'holds' %}active{% endif %}" {% if url_name == 'holds' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
         <span class="sidebar-label">{% trans "Holds" %}</span>
+      </a>
+      <a href="{% url 'deletions' %}" title="{% trans 'Exclusões' %}" data-tooltip="{% trans 'Exclusões' %}" class="sidebar-link {% if url_name == 'deletions' %}active{% endif %}" {% if url_name == 'deletions' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        <span class="sidebar-label">{% trans "Exclusões" %}</span>
       </a>
 
       <div class="sidebar-divider"></div>

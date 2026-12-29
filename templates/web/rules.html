@@ -1,5 +1,7 @@
 {% extends "web/base.html" %}
+{% load l10n %}
 {% block title %}Regras — pmx-resources-saver{% endblock %}
+{% block page_title %}Regras Globais{% endblock %}
 {% block content %}
 <div class="card">
   <div class="row" style="justify-content:space-between;">
@@ -11,7 +13,7 @@
     </div>
     {% endif %}
   </div>
-  <form method="post" style="margin-top:16px;">
+  <form method="post" style="margin-top:18px;">
     {% csrf_token %}
     <input type="hidden" name="action" value="save">
     <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
@@ -52,8 +54,64 @@
         <input type="number" name="retry_interval_min" value="{{ rule.retry_interval_min }}" min="1" {% if not is_admin %}disabled{% endif %}>
       </label>
     </div>
-    <div style="margin-top:14px;" class="row">
-      <label class="row"><input type="checkbox" name="dry_run" {% if rule.dry_run %}checked{% endif %} {% if not is_admin %}disabled{% endif %}> Modo Dry-Run (simulação sem desligar)</label>
+
+    <hr style="border:0; border-top:1px solid var(--border); margin:22px 0;">
+    <h3>Desligamento Automático por Standby (Ociosidade)</h3>
+    <p style="color:var(--muted); font-size:13px; margin:0 0 14px;">
+      Identifica VMs/Containers ligados cuja CPU média permanece abaixo do limite configurado por um período contínuo. Respeita Whitelist e Holds.
+    </p>
+    <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
+      <label class="field">Limite de CPU média (%)
+        <input type="number" step="0.5" min="0.5" max="100" name="standby_cpu_threshold_pct" value="{{ rule.standby_cpu_threshold_pct|unlocalize }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Período mínimo em standby (horas)
+        <input type="number" min="1" name="standby_min_hours" value="{{ rule.standby_min_hours }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+    </div>
+    <div style="margin-top:12px;">
+      <label class="row">
+        <input type="checkbox" name="standby_enabled" {% if rule.standby_enabled %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+        Ativar desligamento automático para recursos em standby
+      </label>
+    </div>
+
+    <hr style="border:0; border-top:1px solid var(--border); margin:22px 0;">
+    <h3>Regra Automática de Exclusão (Ciclo de Vida)</h3>
+    <p style="color:var(--muted); font-size:13px; margin:0 0 14px;">
+      Agenda exclusão automática para VMs/Containers desligados há mais de X dias sem Hold, Whitelist ou solicitação de prorrogação pendente. Envia aviso com link efêmero antes de excluir.
+    </p>
+    <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
+      <label class="field">Excluir após desligado por (dias)
+        <input type="number" min="1" name="auto_delete_after_stopped_days" value="{{ rule.auto_delete_after_stopped_days }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Aviso prévio antes da exclusão (dias)
+        <input type="number" min="1" name="auto_delete_notice_days" value="{{ rule.auto_delete_notice_days }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">URL pública do app (para links de prorrogação)
+        <input type="url" name="public_base_url" value="{{ rule.public_base_url }}" placeholder="https://pmx-saver.exemplo.local:8443" {% if not is_admin %}disabled{% endif %}>
+      </label>
+    </div>
+    <div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+      <label class="row">
+        <input type="checkbox" name="auto_delete_enabled" {% if rule.auto_delete_enabled %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+        Ativar regra automática de exclusão (respeita Modo Dry-Run abaixo)
+      </label>
+      <label class="row">
+        <input type="checkbox" name="auto_delete_purge" {% if rule.auto_delete_purge %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+        Usar <code>purge=1</code> (remover de backup jobs e HA ao excluir)
+      </label>
+      <label class="row">
+        <input type="checkbox" name="auto_delete_destroy_unreferenced" {% if rule.auto_delete_destroy_unreferenced %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+        Destruir discos não referenciados (<code>destroy-unreferenced-disks=1</code>)
+      </label>
+    </div>
+
+    <hr style="border:0; border-top:1px solid var(--border); margin:22px 0;">
+    <div class="row" style="justify-content:space-between;">
+      <label class="row">
+        <input type="checkbox" name="dry_run" {% if rule.dry_run %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+        <strong>Modo Dry-Run (simulação sem desligar nem excluir)</strong>
+      </label>
       {% if is_admin %}<button type="submit">Salvar regras</button>{% endif %}
     </div>
   </form>

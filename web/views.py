@@ -15,6 +15,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime, parse_time
 
+from capacity.analytics import evaluate_standby_resources, get_top_consumers
+from capacity.service import get_growth_series, get_or_create_capacity_alert_config
 from core.auth_backends import (
     get_or_create_auth_config,
     test_ldap_auth_provider,
@@ -24,11 +26,18 @@ from core.auth_mfa import build_otpauth_uri, generate_totp_secret, verify_totp
 from core.models import (
     ActionLog,
     AuditLog,
+    CapacityAlertConfig,
+    ClusterDailyCapacity,
+    ExtensionToken,
     GlobalRule,
+    NodeSnapshot,
     NotificationLog,
     ReportSchedule,
     Resource,
     ResourceRuleOverride,
+    ResourceSpecChange,
+    ScheduledDeletion,
+    StorageSnapshot,
     TemporaryHold,
     UserMFA,
     WhitelistEntry,
@@ -49,6 +58,13 @@ from reports.generator import (
     render_report_csv,
     render_report_html,
     render_report_pdf,
+)
+from rules.deletion import (
+    build_extension_url,
+    execute_due_deletions,
+    review_extension_request,
+    schedule_manual_deletion,
+    submit_extension_request,
 )
 from rules.engine import evaluate_all_resources, get_or_create_global_rule
 from rules.executor import execute_rule_cycle
@@ -378,12 +394,39 @@ def rules_view(request):
         rule.retry_max_attempts = max(1, int(request.POST.get("retry_max_attempts") or 5))
         rule.retry_interval_min = max(1, int(request.POST.get("retry_interval_min") or 30))
         rule.dry_run = request.POST.get("dry_run") == "on"
+
+        # Standby auto-shutdown settings
+        rule.standby_enabled = request.POST.get("standby_enabled") == "on"
+        try:
+            rule.standby_cpu_threshold_pct = max(0.5, min(100.0, float(request.POST.get("standby_cpu_threshold_pct") or 5.0)))
+        except ValueError:
+            rule.standby_cpu_threshold_pct = 5.0
+        rule.standby_min_hours = max(1, int(request.POST.get("standby_min_hours") or 24))
+
+        # Auto-deletion settings
+        rule.auto_delete_enabled = request.POST.get("auto_delete_enabled") == "on"
+        rule.auto_delete_after_stopped_days = max(1, int(request.POST.get("auto_delete_after_stopped_days") or 30))
+        rule.auto_delete_notice_days = max(1, int(request.POST.get("auto_delete_notice_days") or 7))
+        rule.auto_delete_purge = request.POST.get("auto_delete_purge") == "on"
+        rule.auto_delete_destroy_unreferenced = request.POST.get("auto_delete_destroy_unreferenced") == "on"
+        rule.public_base_url = request.POST.get("public_base_url", "").strip()
+
         rule.save()
         AuditLog.objects.create(
             actor=request.user.username,
             action="update_global_rule",
             entity="global_rule",
-            after_state={"default_max_days": rule.default_max_days, "dry_run": rule.dry_run, "schedule_mode": rule.schedule_mode},
+            after_state={
+                "default_max_days": rule.default_max_days,
+                "dry_run": rule.dry_run,
+                "schedule_mode": rule.schedule_mode,
+                "standby_enabled": rule.standby_enabled,
+                "standby_cpu_threshold_pct": rule.standby_cpu_threshold_pct,
+                "standby_min_hours": rule.standby_min_hours,
+                "auto_delete_enabled": rule.auto_delete_enabled,
+                "auto_delete_after_stopped_days": rule.auto_delete_after_stopped_days,
+                "auto_delete_notice_days": rule.auto_delete_notice_days,
+            },
             ip_address=request.META.get("REMOTE_ADDR"),
         )
         messages.success(request, "Regras globais salvas com sucesso.")
@@ -899,3 +942,400 @@ def users_view(request):
 @login_required
 def help_view(request):
     return render(request, "web/help.html", _ctx(request))
+
+
+def _build_svg_polyline(values: list[float], width: int = 640, height: int = 160, pad: int = 16) -> str:
+    if not values:
+        return ""
+    if len(values) == 1:
+        y = height / 2
+        return f"{pad},{y:.1f} {width - pad},{y:.1f}"
+    vmax = max(values)
+    vmin = min(values)
+    span = (vmax - vmin) if vmax != vmin else max(vmax, 1.0)
+    usable_w = width - 2 * pad
+    usable_h = height - 2 * pad
+    pts = []
+    for idx, val in enumerate(values):
+        x = pad + (usable_w * idx / (len(values) - 1))
+        norm = (val - vmin) / span if vmax != vmin else 0.5
+        y = (height - pad) - (norm * usable_h)
+        pts.append(f"{x:.1f},{y:.1f}")
+    return " ".join(pts)
+
+
+@login_required
+def capacity_view(request):
+    alert_cfg = get_or_create_capacity_alert_config()
+    if request.method == "POST":
+        if not is_admin(request.user):
+            messages.error(request, "Apenas administradores podem alterar limites de superalocação.")
+            return redirect("capacity")
+        alert_cfg.enabled = request.POST.get("enabled") == "on"
+        try:
+            alert_cfg.max_node_cpu_pct = max(1.0, min(100.0, float(request.POST.get("max_node_cpu_pct") or 50.0)))
+        except ValueError:
+            alert_cfg.max_node_cpu_pct = 50.0
+        try:
+            alert_cfg.max_node_ram_pct = max(1.0, min(100.0, float(request.POST.get("max_node_ram_pct") or 50.0)))
+        except ValueError:
+            alert_cfg.max_node_ram_pct = 50.0
+        try:
+            alert_cfg.max_storage_pct = max(1.0, min(100.0, float(request.POST.get("max_storage_pct") or 40.0)))
+        except ValueError:
+            alert_cfg.max_storage_pct = 40.0
+        alert_cfg.save()
+        AuditLog.objects.create(
+            actor=request.user.username,
+            action="update_capacity_alert_config",
+            entity="capacity_alert_config",
+            after_state={
+                "enabled": alert_cfg.enabled,
+                "max_node_cpu_pct": alert_cfg.max_node_cpu_pct,
+                "max_node_ram_pct": alert_cfg.max_node_ram_pct,
+                "max_storage_pct": alert_cfg.max_storage_pct,
+            },
+            ip_address=request.META.get("REMOTE_ADDR"),
+        )
+        messages.success(request, "Limites de alerta de superalocação salvos com sucesso.")
+        return redirect("capacity")
+
+    try:
+        days = int(request.GET.get("days", 30))
+    except ValueError:
+        days = 30
+    if days not in (30, 90, 365):
+        days = 30
+    selected_node = request.GET.get("node", "__cluster__").strip() or "__cluster__"
+    alerts_only = request.GET.get("alerts_only") == "1"
+
+    available_nodes = sorted(
+        set(ClusterDailyCapacity.objects.exclude(node="__cluster__").values_list("node", flat=True))
+        | set(NodeSnapshot.objects.values_list("node", flat=True))
+    )
+    series = get_growth_series(days=days, node=selected_node)
+    vcpu_vals = [float(p["vcpu"]) for p in series]
+    ram_vals = [float(p["ram_gb"]) for p in series]
+    disk_vals = [float(p["disk_gb"]) for p in series]
+
+    chart_meta = {
+        "has_data": len(series) > 0,
+        "first_date": series[0]["date"] if series else "-",
+        "last_date": series[-1]["date"] if series else "-",
+        "latest_vcpu": series[-1]["vcpu"] if series else 0,
+        "latest_ram_gb": series[-1]["ram_gb"] if series else 0.0,
+        "latest_disk_gb": series[-1]["disk_gb"] if series else 0.0,
+        "latest_count": series[-1]["count"] if series else 0,
+        "delta_vcpu": (series[-1]["vcpu"] - series[0]["vcpu"]) if len(series) >= 2 else 0,
+        "delta_ram_gb": round(series[-1]["ram_gb"] - series[0]["ram_gb"], 1) if len(series) >= 2 else 0.0,
+        "delta_disk_gb": round(series[-1]["disk_gb"] - series[0]["disk_gb"], 1) if len(series) >= 2 else 0.0,
+        "vcpu_points": _build_svg_polyline(vcpu_vals),
+        "ram_points": _build_svg_polyline(ram_vals),
+        "disk_points": _build_svg_polyline(disk_vals),
+    }
+
+    # Latest Node & Storage snapshots
+    latest_nodes = {}
+    for ns in NodeSnapshot.objects.order_by("-collected_at")[:200]:
+        if ns.node not in latest_nodes:
+            latest_nodes[ns.node] = {
+                "node": ns.node,
+                "status": ns.status,
+                "maxcpu": ns.maxcpu,
+                "cpu_pct": round(ns.used_cpu_pct, 1),
+                "mem_used_gb": round(ns.used_mem / (1024 ** 3), 1),
+                "maxmem_gb": round(ns.maxmem / (1024 ** 3), 1),
+                "mem_pct": round((ns.used_mem / ns.maxmem) * 100.0, 1) if ns.maxmem else 0.0,
+                "collected_at": ns.collected_at,
+            }
+
+    latest_storages = {}
+    for st in StorageSnapshot.objects.order_by("-collected_at")[:300]:
+        key = (st.node, st.storage)
+        if key not in latest_storages:
+            latest_storages[key] = {
+                "node": st.node,
+                "storage": st.storage,
+                "storage_type": st.plugintype,
+                "used_gb": round(st.used_disk / (1024 ** 3), 1),
+                "total_gb": round(st.maxdisk / (1024 ** 3), 1),
+                "used_pct": round((st.used_disk / st.maxdisk) * 100.0, 1) if st.maxdisk else 0.0,
+                "shared": st.shared,
+            }
+
+    changes_qs = ResourceSpecChange.objects.all()
+    if alerts_only:
+        changes_qs = changes_qs.filter(alert_triggered=True)
+    changes_rows = []
+    for ch in changes_qs[:100]:
+        changes_rows.append(
+            {
+                "obj": ch,
+                "old_ram_gb": round(ch.old_maxmem / (1024 ** 3), 1),
+                "new_ram_gb": round(ch.new_maxmem / (1024 ** 3), 1),
+                "old_disk_gb": round(ch.old_maxdisk / (1024 ** 3), 1),
+                "new_disk_gb": round(ch.new_maxdisk / (1024 ** 3), 1),
+            }
+        )
+
+    return render(
+        request,
+        "web/capacity.html",
+        _ctx(
+            request,
+            alert_cfg=alert_cfg,
+            days=days,
+            selected_node=selected_node,
+            alerts_only=alerts_only,
+            available_nodes=available_nodes,
+            series=series,
+            chart_meta=chart_meta,
+            nodes=sorted(latest_nodes.values(), key=lambda x: x["node"]),
+            storages=sorted(latest_storages.values(), key=lambda x: (x["node"], x["storage"])),
+            changes_rows=changes_rows,
+        ),
+    )
+
+
+@login_required
+def consumption_view(request):
+    group_by = request.GET.get("group_by", "node").strip().lower()
+    if group_by not in ("node", "owner", "tags"):
+        group_by = "node"
+
+    groups = get_top_consumers(group_by=group_by)
+    rule = get_or_create_global_rule()
+    standby_map = evaluate_standby_resources(rule=rule)
+    standby_rows = sorted(
+        standby_map.values(),
+        key=lambda s: (not s.in_standby, s.avg_cpu_pct, -s.hours_observed),
+    )
+    standby_count = sum(1 for s in standby_rows if s.in_standby)
+    total_groups = len(groups)
+    total_vcpu = sum(g["total_vcpu"] for g in groups) if group_by != "tags" else sum(
+        r.maxcpu for r in Resource.objects.filter(present_in_cluster=True, is_template=False)
+    )
+    total_ram_alloc = round(
+        sum(r.maxmem for r in Resource.objects.filter(present_in_cluster=True, is_template=False)) / (1024 ** 3),
+        1,
+    )
+
+    return render(
+        request,
+        "web/consumption.html",
+        _ctx(
+            request,
+            group_by=group_by,
+            groups=groups,
+            standby_rows=standby_rows,
+            standby_count=standby_count,
+            total_groups=total_groups,
+            total_vcpu=total_vcpu,
+            total_ram_alloc=total_ram_alloc,
+            rule=rule,
+        ),
+    )
+
+
+@login_required
+def deletions_view(request):
+    rule = get_or_create_global_rule()
+    if request.method == "POST":
+        if not is_admin(request.user):
+            messages.error(request, "Apenas administradores podem gerenciar exclusões programadas.")
+            return redirect("deletions")
+
+        action = request.POST.get("action", "schedule")
+        if action == "schedule":
+            raw_vmids = request.POST.getlist("vmids")
+            raw_date = request.POST.get("scheduled_for", "").strip()
+            reason = request.POST.get("reason", "").strip() or "Exclusão programada via GUI"
+            purge = request.POST.get("purge") == "on"
+            destroy_unreferenced = request.POST.get("destroy_unreferenced") == "on"
+            send_notice = request.POST.get("send_notice") == "on"
+
+            parsed_dt = parse_datetime(raw_date)
+            if not raw_vmids:
+                messages.error(request, "Selecione ao menos uma VM ou Container.")
+                return redirect("deletions")
+            if parsed_dt is None:
+                messages.error(request, "Informe uma data/hora válida para a exclusão.")
+                return redirect("deletions")
+            if timezone.is_naive(parsed_dt):
+                parsed_dt = timezone.make_aware(parsed_dt, timezone.get_current_timezone())
+
+            scheduled_count = 0
+            for vmid_str in raw_vmids:
+                try:
+                    res = Resource.objects.get(vmid=int(vmid_str), present_in_cluster=True)
+                except (ValueError, Resource.DoesNotExist):
+                    continue
+                schedule_manual_deletion(
+                    resource=res,
+                    scheduled_for=parsed_dt,
+                    reason=reason,
+                    created_by=request.user.username,
+                    purge=purge,
+                    destroy_unreferenced=destroy_unreferenced,
+                    send_initial_notice=send_notice,
+                )
+                scheduled_count += 1
+            messages.success(request, f"{scheduled_count} exclusão(ões) programada(s) com sucesso.")
+            return redirect("deletions")
+
+        if action == "cancel":
+            del_obj = get_object_or_404(ScheduledDeletion, pk=request.POST.get("id"))
+            del_obj.status = ScheduledDeletion.Status.CANCELLED
+            del_obj.save(update_fields=["status"])
+            AuditLog.objects.create(
+                actor=request.user.username,
+                action="cancel_scheduled_deletion",
+                entity=f"{del_obj.resource_type}/{del_obj.vmid}",
+                after_state={"status": "cancelled"},
+                ip_address=request.META.get("REMOTE_ADDR"),
+            )
+            messages.success(request, f"Exclusão de VM/LXC {del_obj.vmid} cancelada.")
+            return redirect("deletions")
+
+        if action in ("approve_ext", "reject_ext"):
+            tok = get_object_or_404(ExtensionToken, pk=request.POST.get("token_id"))
+            approve = action == "approve_ext"
+            review_extension_request(
+                tok,
+                approve=approve,
+                admin_username=request.user.username,
+                ip_address=request.META.get("REMOTE_ADDR"),
+            )
+            label = "aprovada" if approve else "rejeitada"
+            messages.success(request, f"Prorrogação de VM/LXC {tok.deletion.vmid} {label}.")
+            return redirect("deletions")
+
+        if action == "dry_run":
+            summary = execute_due_deletions(dry_run=True)
+            messages.success(
+                request,
+                f"Dry-run de exclusões: auto={summary.auto_scheduled}, avisos={summary.notices_sent}, "
+                f"simuladas={summary.dry_run_logged}, protegidas={summary.skipped_protected}.",
+            )
+            return redirect("deletions")
+
+        return redirect("deletions")
+
+    resources = Resource.objects.filter(present_in_cluster=True, is_template=False).order_by("vmid")
+    deletions_qs = ScheduledDeletion.objects.prefetch_related("extension_tokens").order_by("scheduled_for")
+    deletion_rows = []
+    for d in deletions_qs[:150]:
+        open_tok = next(
+            (t for t in d.extension_tokens.all() if t.status == ExtensionToken.Status.OPEN),
+            None,
+        )
+        ext_url = build_extension_url(open_tok.token, rule=rule) if open_tok else ""
+        deletion_rows.append({"obj": d, "ext_url": ext_url})
+
+    pending_extensions = ExtensionToken.objects.select_related("deletion").filter(
+        status=ExtensionToken.Status.SUBMITTED
+    ).order_by("-used_at")
+    default_schedule = (timezone.localtime(timezone.now()) + timedelta(days=7)).strftime("%Y-%m-%dT%H:%M")
+
+    return render(
+        request,
+        "web/deletions.html",
+        _ctx(
+            request,
+            rule=rule,
+            resources=resources,
+            deletion_rows=deletion_rows,
+            pending_extensions=pending_extensions,
+            default_schedule=default_schedule,
+        ),
+    )
+
+
+def extend_deletion_view(request, token: str):
+    """Public ephemeral link endpoint for users to request deletion extension without login."""
+    tok = ExtensionToken.objects.select_related("deletion").filter(token=token).first()
+    if tok is None:
+        return render(
+            request,
+            "web/extend_public.html",
+            {"state": "invalid", "error_msg": "Link de prorrogação inválido ou inexistente."},
+            status=404,
+        )
+
+    deletion = tok.deletion
+    now = timezone.now()
+
+    if deletion.status in (ScheduledDeletion.Status.CANCELLED, ScheduledDeletion.Status.EXECUTED):
+        return render(
+            request,
+            "web/extend_public.html",
+            {
+                "state": "closed",
+                "deletion": deletion,
+                "error_msg": "Este agendamento de exclusão já foi encerrado ou cancelado.",
+            },
+        )
+
+    if tok.status != ExtensionToken.Status.OPEN:
+        return render(
+            request,
+            "web/extend_public.html",
+            {
+                "state": "already_used",
+                "deletion": deletion,
+                "token_obj": tok,
+            },
+        )
+
+    if tok.expires_at <= now:
+        tok.status = ExtensionToken.Status.EXPIRED
+        tok.save(update_fields=["status"])
+        return render(
+            request,
+            "web/extend_public.html",
+            {
+                "state": "expired",
+                "deletion": deletion,
+                "error_msg": "Este link de prorrogação expirou.",
+            },
+        )
+
+    form_error = ""
+    if request.method == "POST":
+        requester_name = request.POST.get("requester_name", "").strip()
+        justification = request.POST.get("justification", "").strip()
+        try:
+            requested_days = int(request.POST.get("requested_days") or 7)
+        except ValueError:
+            requested_days = 7
+
+        if not justification:
+            form_error = "Informe a justificativa para solicitar mais tempo."
+        else:
+            submit_extension_request(
+                token_obj=tok,
+                requester_name=requester_name or deletion.owner or "usuário",
+                requested_days=requested_days,
+                justification=justification,
+                ip_address=request.META.get("REMOTE_ADDR"),
+            )
+            return render(
+                request,
+                "web/extend_public.html",
+                {
+                    "state": "submitted",
+                    "deletion": deletion,
+                    "token_obj": tok,
+                },
+            )
+
+    return render(
+        request,
+        "web/extend_public.html",
+        {
+            "state": "open",
+            "deletion": deletion,
+            "token_obj": tok,
+            "form_error": form_error,
+        },
+    )

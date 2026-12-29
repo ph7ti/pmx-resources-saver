@@ -1,0 +1,228 @@
+{% extends "web/base.html" %}
+{% load l10n %}
+{% block title %}Capacidade & Crescimento — pmx-resources-saver{% endblock %}
+{% block page_title %}Capacidade & Crescimento{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between; margin-bottom:16px;">
+  <div>
+    <h2 style="margin:0;">Capacidade, Crescimento & Alertas</h2>
+    <span style="color:var(--muted); font-size:13px;">Evolução de recursos alocados no cluster, ocupação de nodes/storages e detecção de superalocação.</span>
+  </div>
+  <form method="get" class="row">
+    <select name="node" onchange="this.form.submit()">
+      <option value="__cluster__" {% if selected_node == '__cluster__' %}selected{% endif %}>Cluster (todos os nodes)</option>
+      {% for n in available_nodes %}
+      <option value="{{ n }}" {% if selected_node == n %}selected{% endif %}>Node: {{ n }}</option>
+      {% endfor %}
+    </select>
+    <select name="days" onchange="this.form.submit()">
+      <option value="30" {% if days == 30 %}selected{% endif %}>Últimos 30 dias</option>
+      <option value="90" {% if days == 90 %}selected{% endif %}>Últimos 90 dias</option>
+      <option value="365" {% if days == 365 %}selected{% endif %}>Últimos 365 dias</option>
+    </select>
+    {% if alerts_only %}<input type="hidden" name="alerts_only" value="1">{% endif %}
+  </form>
+</div>
+
+<div class="grid">
+  <div class="kpi">
+    <div class="label">vCPU Alocado</div>
+    <div class="value">{{ chart_meta.latest_vcpu }}</div>
+    <div style="font-size:12px; color:var(--muted); margin-top:6px;">
+      Variação ({{ days }}d): {% if chart_meta.delta_vcpu > 0 %}+{% endif %}{{ chart_meta.delta_vcpu }} vCPU
+    </div>
+  </div>
+  <div class="kpi">
+    <div class="label">RAM Alocada</div>
+    <div class="value">{{ chart_meta.latest_ram_gb }} GB</div>
+    <div style="font-size:12px; color:var(--muted); margin-top:6px;">
+      Variação ({{ days }}d): {% if chart_meta.delta_ram_gb > 0 %}+{% endif %}{{ chart_meta.delta_ram_gb }} GB
+    </div>
+  </div>
+  <div class="kpi">
+    <div class="label">Disco Alocado</div>
+    <div class="value">{{ chart_meta.latest_disk_gb }} GB</div>
+    <div style="font-size:12px; color:var(--muted); margin-top:6px;">
+      Variação ({{ days }}d): {% if chart_meta.delta_disk_gb > 0 %}+{% endif %}{{ chart_meta.delta_disk_gb }} GB
+    </div>
+  </div>
+  <div class="kpi">
+    <div class="label">Recursos Ativos</div>
+    <div class="value">{{ chart_meta.latest_count }}</div>
+    <div style="font-size:12px; color:var(--muted); margin-top:6px;">Período: {{ chart_meta.first_date }} → {{ chart_meta.last_date }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Crescimento de Recursos Alocados ({{ days }} dias)</h3>
+  {% if chart_meta.has_data %}
+  <div style="display:grid; gap:16px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));">
+    <div style="border:1px solid var(--border); border-radius:var(--r-md); padding:14px; background:var(--surface-soft);">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <span class="mono-kicker">vCPU Total</span>
+        <strong>{{ chart_meta.latest_vcpu }} vCPU</strong>
+      </div>
+      <svg viewBox="0 0 640 160" style="width:100%; height:130px; display:block;">
+        <polyline fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{{ chart_meta.vcpu_points }}"/>
+      </svg>
+      <div class="row" style="justify-content:space-between; font-size:11px; color:var(--muted);">
+        <span>{{ chart_meta.first_date }}</span><span>{{ chart_meta.last_date }}</span>
+      </div>
+    </div>
+    <div style="border:1px solid var(--border); border-radius:var(--r-md); padding:14px; background:var(--surface-soft);">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <span class="mono-kicker">RAM Total (GB)</span>
+        <strong>{{ chart_meta.latest_ram_gb }} GB</strong>
+      </div>
+      <svg viewBox="0 0 640 160" style="width:100%; height:130px; display:block;">
+        <polyline fill="none" stroke="var(--accent-blue)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{{ chart_meta.ram_points }}"/>
+      </svg>
+      <div class="row" style="justify-content:space-between; font-size:11px; color:var(--muted);">
+        <span>{{ chart_meta.first_date }}</span><span>{{ chart_meta.last_date }}</span>
+      </div>
+    </div>
+    <div style="border:1px solid var(--border); border-radius:var(--r-md); padding:14px; background:var(--surface-soft);">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <span class="mono-kicker">Disco Total (GB)</span>
+        <strong>{{ chart_meta.latest_disk_gb }} GB</strong>
+      </div>
+      <svg viewBox="0 0 640 160" style="width:100%; height:130px; display:block;">
+        <polyline fill="none" stroke="var(--ink-plan-pro)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{{ chart_meta.disk_points }}"/>
+      </svg>
+      <div class="row" style="justify-content:space-between; font-size:11px; color:var(--muted);">
+        <span>{{ chart_meta.first_date }}</span><span>{{ chart_meta.last_date }}</span>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <p style="color:var(--muted); margin:0;">Ainda não há pontos históricos suficientes. Execute uma coleta em Regras ou aguarde o próximo ciclo do scheduler.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>Limites de Alerta de Superalocação (Por Recurso)</h3>
+  <p style="color:var(--muted); font-size:13px; margin:0 0 14px;">
+    Dispara alerta via E-mail e Teams sempre que uma VM/LXC for criada ou editada ultrapassando qualquer um dos percentuais abaixo em relação ao node ou storage de destino.
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+      <label class="field">Limite de CPU do Node (%)
+        <input type="number" step="1" min="1" max="100" name="max_node_cpu_pct" value="{{ alert_cfg.max_node_cpu_pct|unlocalize }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Limite de RAM do Node (%)
+        <input type="number" step="1" min="1" max="100" name="max_node_ram_pct" value="{{ alert_cfg.max_node_ram_pct|unlocalize }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+      <label class="field">Limite de Storage (%)
+        <input type="number" step="1" min="1" max="100" name="max_storage_pct" value="{{ alert_cfg.max_storage_pct|unlocalize }}" {% if not is_admin %}disabled{% endif %}>
+      </label>
+    </div>
+    <div class="row" style="margin-top:14px; justify-content:space-between;">
+      <label class="row">
+        <input type="checkbox" name="enabled" {% if alert_cfg.enabled %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+        Alertas de superalocação ativos
+      </label>
+      {% if is_admin %}<button type="submit">Salvar limites</button>{% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+    <h3 style="margin:0;">Histórico de Alterações de Recursos (Diff Antes → Depois)</h3>
+    <div class="row">
+      <a class="btn btn-sm {% if not alerts_only %}btn-secondary{% else %}btn-secondary{% endif %}" href="?node={{ selected_node }}&days={{ days }}{% if not alerts_only %}&alerts_only=1{% endif %}">
+        {% if alerts_only %}Mostrar todas{% else %}Apenas alertas de superalocação{% endif %}
+      </a>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Quando</th>
+          <th>VMID / Nome</th>
+          <th>Node</th>
+          <th>Tipo</th>
+          <th>Autor</th>
+          <th>vCPU</th>
+          <th>RAM (GB)</th>
+          <th>Disco (GB)</th>
+          <th>Alerta</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in changes_rows %}
+        <tr>
+          <td style="white-space:nowrap;">{{ row.obj.collected_at|date:"Y-m-d H:i" }}</td>
+          <td><strong>{{ row.obj.vmid }}</strong> — {{ row.obj.resource_name }}</td>
+          <td>{{ row.obj.node }}</td>
+          <td>
+            {% if row.obj.change_type == 'created' %}
+              <span class="badge badge-info">Criada</span>
+            {% else %}
+              <span class="badge">Editada</span>
+            {% endif %}
+          </td>
+          <td>{{ row.obj.actor }}</td>
+          <td>{% if row.obj.change_type == 'created' %}{{ row.obj.new_maxcpu }}{% else %}{{ row.obj.old_maxcpu }} → <strong>{{ row.obj.new_maxcpu }}</strong>{% endif %}</td>
+          <td>{% if row.obj.change_type == 'created' %}{{ row.new_ram_gb }}{% else %}{{ row.old_ram_gb }} → <strong>{{ row.new_ram_gb }}</strong>{% endif %}</td>
+          <td>{% if row.obj.change_type == 'created' %}{{ row.new_disk_gb }}{% else %}{{ row.old_disk_gb }} → <strong>{{ row.new_disk_gb }}</strong>{% endif %}</td>
+          <td>
+            {% if row.obj.alert_triggered %}
+              <span class="badge badge-danger" title="{{ row.obj.alert_details }}">Superalocação</span>
+              <div style="font-size:11px; color:var(--muted); margin-top:4px; max-width:260px;">{{ row.obj.alert_details }}</div>
+            {% else %}
+              <span class="badge badge-ok">Normal</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" style="color:var(--muted);">Nenhuma alteração de especificação registrada até o momento.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if nodes or storages %}
+<div style="display:grid; gap:16px; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));">
+  <div class="card" style="margin-bottom:0;">
+    <h3>Capacidade dos Nodes</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Node</th><th>Status</th><th>CPU</th><th>RAM</th></tr></thead>
+        <tbody>
+          {% for n in nodes %}
+          <tr>
+            <td><strong>{{ n.node }}</strong></td>
+            <td><span class="badge {% if n.status == 'online' %}badge-ok{% else %}badge-danger{% endif %}">{{ n.status }}</span></td>
+            <td>{{ n.cpu_pct }}% ({{ n.maxcpu }} cores)</td>
+            <td>{{ n.mem_used_gb }} / {{ n.maxmem_gb }} GB ({{ n.mem_pct }}%)</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:0;">
+    <h3>Capacidade dos Storages</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Storage</th><th>Node</th><th>Tipo</th><th>Uso</th></tr></thead>
+        <tbody>
+          {% for s in storages %}
+          <tr>
+            <td><strong>{{ s.storage }}</strong>{% if s.shared %} <span class="badge">shared</span>{% endif %}</td>
+            <td>{{ s.node }}</td>
+            <td>{{ s.storage_type }}</td>
+            <td>{{ s.used_gb }} / {{ s.total_gb }} GB ({{ s.used_pct }}%)</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

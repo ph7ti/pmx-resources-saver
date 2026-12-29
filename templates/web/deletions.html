@@ -1,0 +1,155 @@
+{% extends "web/base.html" %}
+{% block title %}Exclusões Programadas — pmx-resources-saver{% endblock %}
+{% block page_title %}Exclusões Programadas{% endblock %}
+{% block content %}
+<div class="msg" style="background:var(--plan-core); border-color:var(--accent-apricot); color:var(--ink-plan-core);">
+  <strong>Atenção sobre permissões no Proxmox VE:</strong> para executar exclusões reais (fora do Modo Dry-Run), o API Token configurado precisa ter <code>VM.Allocate</code> (e <code>Datastore.AllocateSpace</code> se optar por destruir discos não referenciados).
+  {% if rule.dry_run %}<span class="badge badge-warn" style="margin-left:8px;">MODO DRY-RUN ATIVO (simulação)</span>{% endif %}
+</div>
+
+{% if pending_extensions %}
+<div class="card" style="border-color:var(--accent);">
+  <h3 style="color:var(--accent);">Solicitações de Prorrogação Pendentes ({{ pending_extensions|length }})</h3>
+  <p style="color:var(--muted); font-size:13px; margin:0 0 12px;">
+    Enquanto uma solicitação estiver pendente de análise, a exclusão automática da VM/Container fica pausada.
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>VMID / Nome</th>
+          <th>Solicitante</th>
+          <th>Dias Solicitados</th>
+          <th>Justificativa</th>
+          <th>Enviado em</th>
+          <th>Ação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tok in pending_extensions %}
+        <tr>
+          <td><strong>{{ tok.deletion.vmid }}</strong> — {{ tok.deletion.resource_name }}</td>
+          <td>{{ tok.requester_name }}</td>
+          <td><strong>+{{ tok.requested_days }} dia(s)</strong></td>
+          <td style="max-width:340px;">{{ tok.justification }}</td>
+          <td>{{ tok.used_at|date:"Y-m-d H:i" }}</td>
+          <td>
+            {% if is_admin %}
+            <div class="row" style="flex-wrap:nowrap;">
+              <form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve_ext"><input type="hidden" name="token_id" value="{{ tok.id }}"><button class="btn btn-sm" type="submit">Aprovar</button></form>
+              <form method="post">{% csrf_token %}<input type="hidden" name="action" value="reject_ext"><input type="hidden" name="token_id" value="{{ tok.id }}"><button class="btn btn-sm btn-danger" type="submit">Rejeitar</button></form>
+            </div>
+            {% else %}
+              <span class="badge">Aguardando admin</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if is_admin %}
+<div class="card">
+  <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+    <h2 style="margin:0;">Programar Exclusão de VMs / Containers</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="dry_run">
+      <button class="btn btn-warn btn-sm" type="submit">Simular ciclo (Dry-Run)</button>
+    </form>
+  </div>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="schedule">
+    <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items:start;">
+      <label class="field" style="justify-content:flex-start; height:auto;">Selecionar VMs / Containers (Ctrl/Shift para múltiplos)
+        <select name="vmids" multiple size="8" required style="min-height:190px;">
+          {% for r in resources %}
+          <option value="{{ r.vmid }}">{{ r.vmid }} — {{ r.name|default:r.proxmox_id }} ({{ r.node }} / {{ r.status }} / {{ r.owner|default:"desconhecido" }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <label class="field">Data e hora prevista da exclusão
+          <input type="datetime-local" name="scheduled_for" value="{{ default_schedule }}" required>
+        </label>
+        <label class="field">Motivo / Observação (enviado ao usuário)
+          <input type="text" name="reason" placeholder="Ex.: Limpeza trimestral de laboratório sem uso" required>
+        </label>
+        <div style="display:flex; flex-direction:column; gap:6px; margin-top:4px;">
+          <label class="row"><input type="checkbox" name="send_notice" checked> Enviar notificação imediata com link de prorrogação</label>
+          <label class="row"><input type="checkbox" name="purge" checked> Usar <code>purge=1</code> (remover de backup/HA)</label>
+          <label class="row"><input type="checkbox" name="destroy_unreferenced"> Destruir discos não referenciados</label>
+        </div>
+        <div><button type="submit">Programar exclusão</button></div>
+      </div>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>Agenda e Histórico de Exclusões</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>VMID / Nome</th>
+          <th>Node</th>
+          <th>Owner</th>
+          <th>Origem</th>
+          <th>Prevista para</th>
+          <th>Status</th>
+          <th>Motivo</th>
+          <th>Link Prorrogação / Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in deletion_rows %}
+        <tr>
+          <td><strong>{{ row.obj.vmid }}</strong> — {{ row.obj.resource_name }}</td>
+          <td>{{ row.obj.node }}</td>
+          <td>{{ row.obj.owner }}</td>
+          <td><span class="badge">{{ row.obj.get_source_display }}</span></td>
+          <td style="white-space:nowrap;">{{ row.obj.scheduled_for|date:"Y-m-d H:i" }}</td>
+          <td>
+            {% if row.obj.status == 'pending' %}
+              <span class="badge badge-warn">Pendente</span>
+            {% elif row.obj.status == 'extended' %}
+              <span class="badge badge-info">Prorrogada</span>
+            {% elif row.obj.status == 'executed' %}
+              <span class="badge badge-danger">Excluída</span>
+            {% elif row.obj.status == 'failed' %}
+              <span class="badge badge-danger" title="{{ row.obj.last_error }}">Falhou</span>
+            {% else %}
+              <span class="badge">Cancelada</span>
+            {% endif %}
+          </td>
+          <td style="max-width:240px;">{{ row.obj.reason }}</td>
+          <td>
+            <div class="row" style="flex-wrap:nowrap;">
+              {% if row.ext_url and row.obj.status == 'pending' %}
+                <a class="btn btn-sm btn-secondary" href="{{ row.ext_url }}" target="_blank" rel="noopener">Abrir link</a>
+              {% endif %}
+              {% if is_admin and row.obj.status == 'pending' %}
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="cancel">
+                  <input type="hidden" name="id" value="{{ row.obj.id }}">
+                  <button class="btn btn-sm btn-danger" type="submit">Cancelar</button>
+                </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" style="color:var(--muted);">Nenhuma exclusão programada registrada.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

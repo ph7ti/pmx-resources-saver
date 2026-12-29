@@ -10,6 +10,7 @@ from django.utils import timezone
 from notifications.service import send_pre_shutdown_notifications
 from proxmox.client import ProxmoxAPIError
 from proxmox.collector import run_collection
+from rules.deletion import execute_due_deletions
 from rules.engine import get_or_create_global_rule
 from rules.executor import execute_rule_cycle
 
@@ -57,6 +58,7 @@ class Command(BaseCommand):
                 try:
                     send_pre_shutdown_notifications(rule=rule, now=now)
                     execute_rule_cycle(rule=rule, now=now)
+                    execute_due_deletions(rule=rule, now=now)
                     last_rules = now
                 except Exception as exc:
                     logger.error("Rule/notification cycle failed: %s", exc)

@@ -11,6 +11,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from capacity.analytics import evaluate_standby_resources, get_top_consumers
+from capacity.service import get_growth_series
 from core.backup import export_backup_str
 from core.models import (
     ActionLog,
@@ -18,6 +20,8 @@ from core.models import (
     GlobalRule,
     Resource,
     ResourceRuleOverride,
+    ResourceSpecChange,
+    ScheduledDeletion,
     TemporaryHold,
     WhitelistEntry,
 )
@@ -393,3 +397,110 @@ class ProxmoxTestConnectionAPIView(APIView):
             },
             status=status.HTTP_200_OK if res.ok else status.HTTP_502_BAD_GATEWAY,
         )
+
+
+class CapacityGrowthAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        try:
+            days = int(request.query_params.get("days", 30))
+        except ValueError:
+            days = 30
+        node = request.query_params.get("node", "__cluster__").strip() or "__cluster__"
+        return Response({"node": node, "days": days, "series": get_growth_series(days=days, node=node)})
+
+
+class CapacityChangesAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = ResourceSpecChange.objects.all()
+        if request.query_params.get("alerts_only") == "1":
+            qs = qs.filter(alert_triggered=True)
+        items = [
+            {
+                "id": ch.id,
+                "vmid": ch.vmid,
+                "resource_name": ch.resource_name,
+                "node": ch.node,
+                "change_type": ch.change_type,
+                "actor": ch.actor,
+                "old_maxcpu": ch.old_maxcpu,
+                "new_maxcpu": ch.new_maxcpu,
+                "old_maxmem": ch.old_maxmem,
+                "new_maxmem": ch.new_maxmem,
+                "old_maxdisk": ch.old_maxdisk,
+                "new_maxdisk": ch.new_maxdisk,
+                "alert_triggered": ch.alert_triggered,
+                "alert_details": ch.alert_details,
+                "collected_at": ch.collected_at.isoformat(),
+            }
+            for ch in qs[:100]
+        ]
+        return Response({"count": len(items), "results": items})
+
+
+class ConsumptionAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        group_by = request.query_params.get("group_by", "node").strip().lower()
+        groups = get_top_consumers(group_by=group_by)
+        serialized = []
+        for g in groups:
+            serialized.append(
+                {
+                    **{k: v for k, v in g.items() if k != "items"},
+                    "items": [{k: v for k, v in it.items() if k != "resource"} for it in g["items"]],
+                }
+            )
+        return Response({"group_by": group_by, "groups": serialized})
+
+
+class StandbyAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        rule = get_or_create_global_rule()
+        st_map = evaluate_standby_resources(rule=rule)
+        items = [
+            {
+                "vmid": s.resource.vmid,
+                "name": s.resource.name,
+                "node": s.resource.node,
+                "owner": s.resource.owner,
+                "in_standby": s.in_standby,
+                "avg_cpu_pct": s.avg_cpu_pct,
+                "avg_mem_pct": s.avg_mem_pct,
+                "samples": s.samples,
+                "hours_observed": s.hours_observed,
+                "guest_agent_warning": s.guest_agent_warning,
+                "reason": s.reason,
+            }
+            for s in st_map.values()
+        ]
+        return Response({"count": len(items), "results": items})
+
+
+class ScheduledDeletionListAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = ScheduledDeletion.objects.all().order_by("scheduled_for")[:100]
+        items = [
+            {
+                "id": d.id,
+                "vmid": d.vmid,
+                "resource_name": d.resource_name,
+                "node": d.node,
+                "owner": d.owner,
+                "source": d.source,
+                "status": d.status,
+                "scheduled_for": d.scheduled_for.isoformat(),
+                "reason": d.reason,
+                "created_by": d.created_by,
+            }
+            for d in qs
+        ]
+        return Response({"count": len(items), "results": items})

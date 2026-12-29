@@ -9,7 +9,21 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from core.models import ActionLog, CollectorState, Counter, Resource, StatusSnapshot
+from core.models import (
+    ActionLog,
+    CollectorState,
+    Counter,
+    Resource,
+    ResourceMetricSnapshot,
+    ResourceSpecChange,
+    StatusSnapshot,
+)
+from capacity.service import (
+    collect_nodes_and_storages,
+    evaluate_spec_change_and_alert,
+    extract_primary_storage,
+    update_daily_capacity,
+)
 
 from .client import ProxmoxClient
 from .config_service import get_effective_proxmox_params
@@ -32,8 +46,9 @@ TASK_ACTION_MAP: dict[str, str] = {
 }
 
 CREATE_TASK_TYPES = {"qmcreate", "vzcreate", "qmclone", "vzclone"}
+CONFIG_TASK_TYPES = {"qmconfig", "vzconfig", "qmresize", "vzresize"}
 POWER_TASK_TYPES = set(TASK_ACTION_MAP.keys())
-TRACKED_TASK_TYPES = POWER_TASK_TYPES | CREATE_TASK_TYPES
+TRACKED_TASK_TYPES = POWER_TASK_TYPES | CREATE_TASK_TYPES | CONFIG_TASK_TYPES
 
 COUNTER_FIELD_MAP: dict[str, str] = {
     "start": "count_start",
@@ -135,12 +150,24 @@ def run_collection(
 
     raw_resources = client.get_cluster_resources(resource_type="vm")
     raw_tasks = client.get_cluster_tasks()
+    node_map, storage_map = collect_nodes_and_storages(client, now)
+
+    # Pre-index latest config/create actor per vmid from tasks for spec-change attribution
+    spec_actor_by_vmid: dict[int, str] = {}
+    for task in sorted(raw_tasks, key=lambda t: float(t.get("starttime") or 0)):
+        ttype = (task.get("type") or "").strip().lower()
+        if ttype in (CREATE_TASK_TYPES | CONFIG_TASK_TYPES):
+            t_vmid = _parse_vmid(task.get("id"))
+            t_user = (task.get("user") or "").strip()
+            if t_vmid is not None and t_user:
+                spec_actor_by_vmid[t_vmid] = t_user
 
     with transaction.atomic():
         seen_vmids: set[int] = set()
         resource_by_vmid: dict[int, Resource] = {
             r.vmid: r for r in Resource.objects.all()
         }
+        is_initial_inventory = len(resource_by_vmid) == 0
 
         for item in raw_resources:
             vmid = _parse_vmid(item.get("vmid"))
@@ -187,7 +214,27 @@ def run_collection(
                 Counter.objects.create(resource=resource)
                 resource_by_vmid[vmid] = resource
                 result.resources_created += 1
+
+                storage_name = ""
+                if not is_initial_inventory and hasattr(client, "get_resource_config"):
+                    try:
+                        storage_name = extract_primary_storage(client.get_resource_config(node, res_type, vmid))
+                    except Exception:
+                        storage_name = ""
+                evaluate_spec_change_and_alert(
+                    resource=resource,
+                    change_type=ResourceSpecChange.ChangeType.CREATED,
+                    actor=spec_actor_by_vmid.get(vmid, resource.owner),
+                    old_specs=(0, 0, 0),
+                    new_specs=(maxcpu, maxmem, maxdisk),
+                    storage_name=storage_name,
+                    node_map=node_map,
+                    storage_map=storage_map,
+                    now=now,
+                    is_initial_inventory=is_initial_inventory,
+                )
             else:
+                old_specs = (existing.maxcpu, existing.maxmem, existing.maxdisk)
                 if existing.status != new_status:
                     existing.status_since = now
                     existing.downtime_sec = 0
@@ -217,12 +264,47 @@ def run_collection(
                 resource = existing
                 result.resources_updated += 1
 
+                new_specs = (maxcpu, maxmem, maxdisk)
+                if new_specs != old_specs:
+                    storage_name = ""
+                    if new_specs[2] != old_specs[2] and hasattr(client, "get_resource_config"):
+                        try:
+                            storage_name = extract_primary_storage(client.get_resource_config(node, res_type, vmid))
+                        except Exception:
+                            storage_name = ""
+                    evaluate_spec_change_and_alert(
+                        resource=resource,
+                        change_type=ResourceSpecChange.ChangeType.UPDATED,
+                        actor=spec_actor_by_vmid.get(vmid, resource.changed_by),
+                        old_specs=old_specs,
+                        new_specs=new_specs,
+                        storage_name=storage_name,
+                        node_map=node_map,
+                        storage_map=storage_map,
+                        now=now,
+                        is_initial_inventory=False,
+                    )
+
             StatusSnapshot.objects.create(
                 resource=resource,
                 status=resource.status,
                 uptime_sec=resource.uptime_sec,
                 downtime_sec=resource.downtime_sec,
                 granularity=StatusSnapshot.Granularity.RAW,
+                collected_at=now,
+            )
+            ResourceMetricSnapshot.objects.create(
+                resource=resource,
+                status=resource.status,
+                cpu_pct=round(float(item.get("cpu") or 0.0) * 100.0, 2),
+                mem_used=int(item.get("mem") or 0),
+                maxmem=maxmem,
+                disk_used=int(item.get("disk") or 0),
+                maxdisk=maxdisk,
+                netin=int(item.get("netin") or 0),
+                netout=int(item.get("netout") or 0),
+                diskread=int(item.get("diskread") or 0),
+                diskwrite=int(item.get("diskwrite") or 0),
                 collected_at=now,
             )
             result.snapshots_created += 1
@@ -314,6 +396,8 @@ def run_collection(
                 setattr(counter, field, getattr(counter, field) + 1)
                 counter.save(update_fields=[field, "updated_at"])
                 result.counters_incremented += 1
+
+        update_daily_capacity(now=now)
 
     logger.info(
         "Collection complete: seen=%d created=%d updated=%d removed=%d snapshots=%d tasks=%d counters+=%d",

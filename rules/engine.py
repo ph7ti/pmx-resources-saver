@@ -6,6 +6,7 @@ from typing import Iterable
 
 from django.utils import timezone
 
+from capacity.analytics import StandbyStatus, evaluate_standby_resources
 from core.models import (
     GlobalRule,
     Resource,
@@ -99,6 +100,7 @@ def evaluate_resource(
     active_holds_by_resource_id: dict[int, TemporaryHold],
     overrides_by_resource_id: dict[int, ResourceRuleOverride],
     now: datetime | None = None,
+    standby_map: dict[int, StandbyStatus] | None = None,
 ) -> EvaluationResult:
     """Evaluate a single resource against precedence: whitelist > hold > override > global."""
     now = now or timezone.now()
@@ -209,6 +211,22 @@ def evaluate_resource(
             source=limit_source,
         )
 
+    # Optional Standby auto-shutdown rule (running guests only, already past whitelist/hold checks)
+    if rule.standby_enabled and resource.status == Resource.Status.RUNNING and standby_map:
+        st = standby_map.get(resource.id)
+        if st and st.in_standby:
+            return EvaluationResult(
+                resource=resource,
+                eligible=True,
+                notify_due=False,
+                reason=st.reason,
+                effective_max_days=max_days,
+                measured_seconds=measured_sec,
+                limit_seconds=limit_sec,
+                remaining_seconds=0,
+                source="standby",
+            )
+
     notify_window_sec = int(rule.notify_before_hours or 0) * SECONDS_PER_HOUR
     notify_due = notify_window_sec > 0 and remaining_sec <= notify_window_sec
     return EvaluationResult(
@@ -242,6 +260,7 @@ def evaluate_all_resources(
     overrides = {
         ov.resource_id: ov for ov in ResourceRuleOverride.objects.all()
     }
+    standby_map = evaluate_standby_resources(rule=rule, now=now) if rule.standby_enabled else None
     resources = Resource.objects.filter(present_in_cluster=True).order_by("vmid")
 
     return [
@@ -252,6 +271,7 @@ def evaluate_all_resources(
             active_holds_by_resource_id=active_holds,
             overrides_by_resource_id=overrides,
             now=now,
+            standby_map=standby_map,
         )
         for r in resources
     ]

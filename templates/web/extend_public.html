@@ -1,0 +1,130 @@
+{% load static %}<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solicitar Prorrogação — pmx-resources-saver</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32x32.png' %}">
+  <script>
+    (function () {
+      var saved = localStorage.getItem('pmx-theme');
+      if (saved === 'dark' || saved === 'light') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #faf6f1; --surface: #ffffff; --surface-soft: #f6f5f4; --border: #e0ded9;
+      --text: #18191b; --muted: #6f6c6a; --accent: #ff3c00; --accent-active: #e03500;
+      --plan-pro: #f2f5f8; --ink-plan-pro: #21364c; --badge-blush: #ffe1d6; --ink-plan-core: #50241b;
+    }
+    :root[data-theme="dark"] {
+      --bg: #141312; --surface: #1b1a18; --surface-soft: #24221f; --border: #33302b;
+      --text: #f6f3ee; --muted: #a6a19a; --accent: #ff5722; --accent-active: #ff764d;
+      --plan-pro: #17232f; --ink-plan-pro: #b8dcff; --badge-blush: #3b1f16; --ink-plan-core: #ffd0c1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 24px; background: var(--bg); color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    .ext-card {
+      width: 100%; max-width: 540px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 28px;
+    }
+    .brand-hdr { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .brand-hdr img { width: 42px; height: 42px; object-fit: contain; }
+    h1 { font-size: 22px; margin: 0; font-weight: 600; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+    .info-box {
+      background: var(--surface-soft); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; margin: 16px 0; font-size: 14px; line-height: 1.6;
+    }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; margin-bottom: 14px; color: var(--text); }
+    input, textarea, select {
+      background: var(--surface-soft); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 14px;
+    }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+    button {
+      width: 100%; height: 42px; border: 0; border-radius: 8px; background: var(--accent);
+      color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: var(--accent-active); }
+    .alert-ok { background: var(--plan-pro); color: var(--ink-plan-pro); padding: 14px; border-radius: 10px; font-size: 14px; }
+    .alert-err { background: var(--badge-blush); color: var(--ink-plan-core); padding: 14px; border-radius: 10px; font-size: 14px; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+  <div class="ext-card">
+    <div class="brand-hdr">
+      <img src="{% static 'img/icon.svg' %}" alt="pmx-resources-saver">
+      <div>
+        <h1>Prorrogação de Exclusão</h1>
+        <p class="sub">pmx-resources-saver — Link efêmero (não requer login)</p>
+      </div>
+    </div>
+
+    {% if state == 'invalid' or state == 'expired' or state == 'closed' %}
+      <div class="alert-err">{{ error_msg }}</div>
+      {% if deletion %}
+      <div class="info-box">
+        <strong>VM/LXC:</strong> {{ deletion.vmid }} ({{ deletion.resource_name }})<br>
+        <strong>Node:</strong> {{ deletion.node }}<br>
+        <strong>Status atual:</strong> {{ deletion.get_status_display }}
+      </div>
+      {% endif %}
+    {% elif state == 'submitted' %}
+      <div class="alert-ok">
+        <strong>Solicitação registrada com sucesso!</strong><br>
+        Sua solicitação de prorrogação de <strong>+{{ token_obj.requested_days }} dia(s)</strong> foi enviada aos administradores.
+        Enquanto aguarda aprovação, a exclusão automática desta máquina permanece pausada.
+      </div>
+      <div class="info-box">
+        <strong>VM/LXC:</strong> {{ deletion.vmid }} ({{ deletion.resource_name }})<br>
+        <strong>Solicitante:</strong> {{ token_obj.requester_name }}<br>
+        <strong>Justificativa:</strong> {{ token_obj.justification }}
+      </div>
+    {% elif state == 'already_used' %}
+      <div class="alert-ok">
+        Este link já foi utilizado anteriormente.<br>
+        Status da solicitação: <strong>{{ token_obj.get_status_display }}</strong>.
+      </div>
+      <div class="info-box">
+        <strong>VM/LXC:</strong> {{ deletion.vmid }} ({{ deletion.resource_name }})<br>
+        <strong>Data prevista atual:</strong> {{ deletion.scheduled_for|date:"Y-m-d H:i" }}
+      </div>
+    {% else %}
+      <div class="info-box">
+        <strong>VM/LXC:</strong> {{ deletion.vmid }} — {{ deletion.resource_name }}<br>
+        <strong>Node:</strong> {{ deletion.node }} &nbsp;|&nbsp; <strong>Owner:</strong> {{ deletion.owner }}<br>
+        <strong>Exclusão prevista:</strong> {{ deletion.scheduled_for|date:"Y-m-d H:i" }}<br>
+        <strong>Motivo:</strong> {{ deletion.reason }}
+      </div>
+
+      {% if form_error %}<div class="alert-err">{{ form_error }}</div>{% endif %}
+
+      <form method="post">
+        {% csrf_token %}
+        <label>Seu nome ou e-mail
+          <input type="text" name="requester_name" value="{{ deletion.owner }}" placeholder="seu.nome@empresa.com" required>
+        </label>
+        <label>Tempo adicional solicitado
+          <select name="requested_days">
+            <option value="7">7 dias</option>
+            <option value="15" selected>15 dias</option>
+            <option value="30">30 dias</option>
+            <option value="60">60 dias</option>
+          </select>
+        </label>
+        <label>Justificativa (obrigatória)
+          <textarea name="justification" rows="4" placeholder="Explique por que precisa manter esta VM/Container ou se precisa de tempo para backup dos dados..." required></textarea>
+        </label>
+        <button type="submit">Solicitar prorrogação</button>
+      </form>
+    {% endif %}
+  </div>
+</body>
+</html>

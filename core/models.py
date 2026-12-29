@@ -165,6 +165,20 @@ class GlobalRule(models.Model):
     retry_max_attempts = models.PositiveIntegerField(default=5)
     retry_interval_min = models.PositiveIntegerField(default=30)
     dry_run = models.BooleanField(default=True)
+
+    # Standby auto-shutdown (Delivery 2)
+    standby_enabled = models.BooleanField(default=False)
+    standby_cpu_threshold_pct = models.FloatField(default=5.0)
+    standby_min_hours = models.PositiveIntegerField(default=24)
+
+    # Scheduled & automatic deletion (Delivery 3)
+    auto_delete_enabled = models.BooleanField(default=False)
+    auto_delete_after_stopped_days = models.PositiveIntegerField(default=30)
+    auto_delete_notice_days = models.PositiveIntegerField(default=7)
+    auto_delete_purge = models.BooleanField(default=True)
+    auto_delete_destroy_unreferenced = models.BooleanField(default=False)
+    public_base_url = models.CharField(max_length=255, blank=True, default="")
+
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -364,3 +378,197 @@ class UserMFA(models.Model):
 
     def __str__(self) -> str:
         return f"UserMFA({self.user.username}, enabled={self.enabled})"
+
+
+class NodeSnapshot(models.Model):
+    node = models.CharField(max_length=128, db_index=True)
+    status = models.CharField(max_length=32, default="online")
+    maxcpu = models.PositiveIntegerField(default=0)
+    maxmem = models.BigIntegerField(default=0)
+    used_cpu_pct = models.FloatField(default=0.0)
+    used_mem = models.BigIntegerField(default=0)
+    collected_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-collected_at"]
+        indexes = [models.Index(fields=["node", "-collected_at"])]
+
+
+class StorageSnapshot(models.Model):
+    node = models.CharField(max_length=128, db_index=True)
+    storage = models.CharField(max_length=128, db_index=True)
+    plugintype = models.CharField(max_length=64, blank=True, default="")
+    shared = models.BooleanField(default=False)
+    maxdisk = models.BigIntegerField(default=0)
+    used_disk = models.BigIntegerField(default=0)
+    collected_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-collected_at"]
+        indexes = [models.Index(fields=["storage", "-collected_at"])]
+
+
+class ResourceMetricSnapshot(models.Model):
+    resource = models.ForeignKey(
+        Resource,
+        on_delete=models.CASCADE,
+        related_name="metric_snapshots",
+    )
+    status = models.CharField(max_length=32, default="running")
+    cpu_pct = models.FloatField(default=0.0)  # 0..100
+    mem_used = models.BigIntegerField(default=0)
+    maxmem = models.BigIntegerField(default=0)
+    disk_used = models.BigIntegerField(default=0)
+    maxdisk = models.BigIntegerField(default=0)
+    netin = models.BigIntegerField(default=0)
+    netout = models.BigIntegerField(default=0)
+    diskread = models.BigIntegerField(default=0)
+    diskwrite = models.BigIntegerField(default=0)
+    collected_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-collected_at"]
+        indexes = [models.Index(fields=["resource", "-collected_at"])]
+
+
+class ResourceSpecChange(models.Model):
+    class ChangeType(models.TextChoices):
+        CREATED = "created", "Criado"
+        UPDATED = "updated", "Editado"
+
+    resource = models.ForeignKey(
+        Resource,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="spec_changes",
+    )
+    vmid = models.PositiveIntegerField(db_index=True)
+    resource_name = models.CharField(max_length=255, blank=True, default="")
+    node = models.CharField(max_length=128, blank=True, default="")
+    storage_name = models.CharField(max_length=128, blank=True, default="")
+    change_type = models.CharField(max_length=16, choices=ChangeType.choices, default=ChangeType.UPDATED)
+    actor = models.CharField(max_length=255, default="desconhecido")
+
+    old_maxcpu = models.PositiveIntegerField(default=0)
+    new_maxcpu = models.PositiveIntegerField(default=0)
+    old_maxmem = models.BigIntegerField(default=0)
+    new_maxmem = models.BigIntegerField(default=0)
+    old_maxdisk = models.BigIntegerField(default=0)
+    new_maxdisk = models.BigIntegerField(default=0)
+
+    alert_triggered = models.BooleanField(default=False)
+    alert_details = models.TextField(blank=True, default="")
+    collected_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-collected_at"]
+
+
+class ClusterDailyCapacity(models.Model):
+    date = models.DateField(db_index=True)
+    node = models.CharField(max_length=128, db_index=True)  # node name or "__cluster__"
+    total_vcpu = models.PositiveIntegerField(default=0)
+    total_ram_bytes = models.BigIntegerField(default=0)
+    total_disk_bytes = models.BigIntegerField(default=0)
+    resource_count = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("date", "node")]
+        ordering = ["date", "node"]
+
+
+class CapacityAlertConfig(models.Model):
+    """Separate thresholds for node CPU%, node RAM%, and storage% over-allocation alerts."""
+
+    enabled = models.BooleanField(default=True)
+    max_node_cpu_pct = models.FloatField(default=50.0)
+    max_node_ram_pct = models.FloatField(default=50.0)
+    max_storage_pct = models.FloatField(default=40.0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return (
+            f"CapacityAlertConfig(enabled={self.enabled}, "
+            f"cpu={self.max_node_cpu_pct}%, ram={self.max_node_ram_pct}%, storage={self.max_storage_pct}%)"
+        )
+
+
+class ScheduledDeletion(models.Model):
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        AUTO = "auto", "Regra automática"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Agendada"
+        EXTENDED = "extended", "Prorrogada"
+        CANCELLED = "cancelled", "Cancelada"
+        EXECUTED = "executed", "Executada"
+        FAILED = "failed", "Falhou"
+
+    resource = models.ForeignKey(
+        Resource,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="scheduled_deletions",
+    )
+    vmid = models.PositiveIntegerField(db_index=True)
+    resource_name = models.CharField(max_length=255, blank=True, default="")
+    node = models.CharField(max_length=128, blank=True, default="")
+    resource_type = models.CharField(max_length=16, default="qemu")
+    owner = models.CharField(max_length=255, default="desconhecido")
+
+    source = models.CharField(max_length=16, choices=Source.choices, default=Source.MANUAL)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True)
+    scheduled_for = models.DateTimeField(db_index=True)
+    reason = models.TextField(blank=True, default="")
+    purge = models.BooleanField(default=True)
+    destroy_unreferenced = models.BooleanField(default=False)
+
+    notified_7d = models.BooleanField(default=False)
+    notified_3d = models.BooleanField(default=False)
+    notified_24h = models.BooleanField(default=False)
+
+    created_by = models.CharField(max_length=255, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    executed_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["scheduled_for"]
+
+    def __str__(self) -> str:
+        return f"ScheduledDeletion(vmid={self.vmid}, status={self.status}, for={self.scheduled_for:%Y-%m-%d})"
+
+
+class ExtensionToken(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open", "Aberto (aguardando usuário)"
+        SUBMITTED = "submitted", "Solicitação enviada"
+        APPROVED = "approved", "Aprovada"
+        REJECTED = "rejected", "Rejeitada"
+
+    deletion = models.ForeignKey(
+        ScheduledDeletion,
+        on_delete=models.CASCADE,
+        related_name="extension_tokens",
+    )
+    token = models.CharField(max_length=128, unique=True, db_index=True)
+    expires_at = models.DateTimeField(db_index=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+    requester_name = models.CharField(max_length=255, blank=True, default="")
+    requested_days = models.PositiveIntegerField(default=7)
+    justification = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN, db_index=True)
+    reviewed_by = models.CharField(max_length=255, blank=True, default="")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def is_valid_for_submission(self, now=None) -> bool:
+        now = now or timezone.now()
+        return self.status == self.Status.OPEN and self.used_at is None and self.expires_at > now
+
+    def __str__(self) -> str:
+        return f"ExtensionToken(vmid={self.deletion.vmid}, status={self.status})"
