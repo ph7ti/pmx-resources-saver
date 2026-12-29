@@ -14,6 +14,12 @@
   </div>
 </div>
 
+{% if group_by == 'tags' %}
+<div class="msg" style="font-size:13px; color:var(--muted); padding:10px 14px;">
+  <strong>Nota sobre agrupamento por Tags:</strong> VMs/Containers com múltiplas tags aparecem listados em cada tag correspondente. Os KPIs no topo exibem sempre o total único do cluster, sem duplicação.
+</div>
+{% endif %}
+
 <div class="grid">
   <div class="kpi">
     <div class="label">Grupos ({{ group_by }})</div>
@@ -56,6 +62,7 @@
           <th>RAM Média</th>
           <th>Janela / Amostras</th>
           <th>Status</th>
+          {% if is_operator %}<th>Ações</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -81,9 +88,33 @@
             {% endif %}
             <div style="font-size:11px; color:var(--muted); margin-top:3px;">{{ s.reason }}</div>
           </td>
+          {% if is_operator %}
+          <td>
+            <div class="row" style="flex-wrap:nowrap; gap:6px;">
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="group_by" value="{{ group_by }}">
+                <input type="hidden" name="action" value="hold">
+                <input type="hidden" name="vmid" value="{{ s.resource.vmid }}">
+                <input type="hidden" name="hours" value="24">
+                <button class="btn btn-sm btn-warn" type="submit" title="Proteger por 24h">Hold 24h</button>
+              </form>
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="group_by" value="{{ group_by }}">
+                <input type="hidden" name="action" value="shutdown">
+                <input type="hidden" name="vmid" value="{{ s.resource.vmid }}">
+                <button class="btn btn-sm btn-secondary" type="submit" title="Enviar shutdown gracioso">Shutdown</button>
+              </form>
+              {% if is_admin %}
+              <a class="btn btn-sm btn-danger" href="{% url 'deletions' %}?preselect={{ s.resource.vmid }}" title="Programar exclusão desta VM/Container">Excluir</a>
+              {% endif %}
+            </div>
+          </td>
+          {% endif %}
         </tr>
         {% empty %}
-        <tr><td colspan="8" style="color:var(--muted);">Nenhuma VM/Container em execução com métricas coletadas.</td></tr>
+        <tr><td colspan="{% if is_operator %}9{% else %}8{% endif %}" style="color:var(--muted);">Nenhuma VM/Container em execução com métricas coletadas.</td></tr>
         {% endfor %}
       </tbody>
     </table>

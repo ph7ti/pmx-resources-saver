@@ -87,7 +87,7 @@
       <label class="field">Aviso prévio antes da exclusão (dias)
         <input type="number" min="1" name="auto_delete_notice_days" value="{{ rule.auto_delete_notice_days }}" {% if not is_admin %}disabled{% endif %}>
       </label>
-      <label class="field">URL pública do app (para links de prorrogação)
+      <label class="field" id="public-base-url">URL pública do app (para links de prorrogação)
         <input type="url" name="public_base_url" value="{{ rule.public_base_url }}" placeholder="https://pmx-saver.exemplo.local:8443" {% if not is_admin %}disabled{% endif %}>
       </label>
     </div>

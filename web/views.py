@@ -944,24 +944,56 @@ def help_view(request):
     return render(request, "web/help.html", _ctx(request))
 
 
-def _build_svg_polyline(values: list[float], width: int = 640, height: int = 160, pad: int = 16) -> str:
-    if not values:
-        return ""
-    if len(values) == 1:
-        y = height / 2
-        return f"{pad},{y:.1f} {width - pad},{y:.1f}"
-    vmax = max(values)
-    vmin = min(values)
-    span = (vmax - vmin) if vmax != vmin else max(vmax, 1.0)
-    usable_w = width - 2 * pad
-    usable_h = height - 2 * pad
+def _build_svg_chart(
+    series: list[dict],
+    key: str,
+    ref_value: float = 0.0,
+    width: int = 640,
+    height: int = 160,
+    pad_x: int = 20,
+    pad_y: int = 18,
+) -> dict:
+    if not series:
+        return {"polyline": "", "dots": [], "ref_value": ref_value, "ref_y": None}
+
+    values = [float(p[key]) for p in series]
+    vmax = max(values + ([ref_value] if ref_value > 0 else []))
+    vmin = 0.0
+    span = vmax - vmin if vmax > 0 else 1.0
+    usable_w = width - 2 * pad_x
+    usable_h = height - 2 * pad_y
+
+    dots = []
     pts = []
-    for idx, val in enumerate(values):
-        x = pad + (usable_w * idx / (len(values) - 1))
-        norm = (val - vmin) / span if vmax != vmin else 0.5
-        y = (height - pad) - (norm * usable_h)
+    n = len(series)
+    for idx, p in enumerate(series):
+        val = float(p[key])
+        x = (pad_x + usable_w / 2) if n == 1 else (pad_x + (usable_w * idx / (n - 1)))
+        y = (height - pad_y) - ((val - vmin) / span * usable_h)
         pts.append(f"{x:.1f},{y:.1f}")
-    return " ".join(pts)
+        pct = round((val / ref_value) * 100.0, 1) if ref_value > 0 else None
+        dots.append(
+            {
+                "x": f"{x:.1f}",
+                "y": f"{y:.1f}",
+                "date": p["date"],
+                "value": p[key],
+                "pct": pct,
+            }
+        )
+
+    polyline = f"{pad_x},{dots[0]['y']} {width - pad_x},{dots[0]['y']}" if n == 1 else " ".join(pts)
+    ref_y = None
+    if ref_value > 0:
+        ry = (height - pad_y) - ((ref_value - vmin) / span * usable_h)
+        ref_y = f"{ry:.1f}"
+
+    return {
+        "polyline": polyline,
+        "dots": dots,
+        "ref_value": round(ref_value, 1),
+        "ref_y": ref_y,
+    }
 
 
 @login_required
@@ -1014,27 +1046,8 @@ def capacity_view(request):
         | set(NodeSnapshot.objects.values_list("node", flat=True))
     )
     series = get_growth_series(days=days, node=selected_node)
-    vcpu_vals = [float(p["vcpu"]) for p in series]
-    ram_vals = [float(p["ram_gb"]) for p in series]
-    disk_vals = [float(p["disk_gb"]) for p in series]
 
-    chart_meta = {
-        "has_data": len(series) > 0,
-        "first_date": series[0]["date"] if series else "-",
-        "last_date": series[-1]["date"] if series else "-",
-        "latest_vcpu": series[-1]["vcpu"] if series else 0,
-        "latest_ram_gb": series[-1]["ram_gb"] if series else 0.0,
-        "latest_disk_gb": series[-1]["disk_gb"] if series else 0.0,
-        "latest_count": series[-1]["count"] if series else 0,
-        "delta_vcpu": (series[-1]["vcpu"] - series[0]["vcpu"]) if len(series) >= 2 else 0,
-        "delta_ram_gb": round(series[-1]["ram_gb"] - series[0]["ram_gb"], 1) if len(series) >= 2 else 0.0,
-        "delta_disk_gb": round(series[-1]["disk_gb"] - series[0]["disk_gb"], 1) if len(series) >= 2 else 0.0,
-        "vcpu_points": _build_svg_polyline(vcpu_vals),
-        "ram_points": _build_svg_polyline(ram_vals),
-        "disk_points": _build_svg_polyline(disk_vals),
-    }
-
-    # Latest Node & Storage snapshots
+    # Latest Node & Storage snapshots (needed for tables and physical reference lines)
     latest_nodes = {}
     for ns in NodeSnapshot.objects.order_by("-collected_at")[:200]:
         if ns.node not in latest_nodes:
@@ -1062,6 +1075,46 @@ def capacity_view(request):
                 "used_pct": round((st.used_disk / st.maxdisk) * 100.0, 1) if st.maxdisk else 0.0,
                 "shared": st.shared,
             }
+
+    # Physical capacity reference for selected scope (cluster or single node)
+    if selected_node == "__cluster__":
+        ref_vcpu = float(sum(n["maxcpu"] for n in latest_nodes.values()))
+        ref_ram_gb = float(sum(n["maxmem_gb"] for n in latest_nodes.values()))
+        seen_shared: set[str] = set()
+        ref_disk_gb = 0.0
+        for s in latest_storages.values():
+            if s["shared"]:
+                if s["storage"] in seen_shared:
+                    continue
+                seen_shared.add(s["storage"])
+            ref_disk_gb += float(s["total_gb"])
+    else:
+        n_info = latest_nodes.get(selected_node)
+        ref_vcpu = float(n_info["maxcpu"]) if n_info else 0.0
+        ref_ram_gb = float(n_info["maxmem_gb"]) if n_info else 0.0
+        ref_disk_gb = float(
+            sum(s["total_gb"] for s in latest_storages.values() if s["node"] == selected_node)
+        )
+
+    vcpu_chart = _build_svg_chart(series, "vcpu", ref_value=ref_vcpu)
+    ram_chart = _build_svg_chart(series, "ram_gb", ref_value=ref_ram_gb)
+    disk_chart = _build_svg_chart(series, "disk_gb", ref_value=ref_disk_gb)
+
+    chart_meta = {
+        "has_data": len(series) > 0,
+        "first_date": series[0]["date"] if series else "-",
+        "last_date": series[-1]["date"] if series else "-",
+        "latest_vcpu": series[-1]["vcpu"] if series else 0,
+        "latest_ram_gb": series[-1]["ram_gb"] if series else 0.0,
+        "latest_disk_gb": series[-1]["disk_gb"] if series else 0.0,
+        "latest_count": series[-1]["count"] if series else 0,
+        "delta_vcpu": (series[-1]["vcpu"] - series[0]["vcpu"]) if len(series) >= 2 else 0,
+        "delta_ram_gb": round(series[-1]["ram_gb"] - series[0]["ram_gb"], 1) if len(series) >= 2 else 0.0,
+        "delta_disk_gb": round(series[-1]["disk_gb"] - series[0]["disk_gb"], 1) if len(series) >= 2 else 0.0,
+        "vcpu_chart": vcpu_chart,
+        "ram_chart": ram_chart,
+        "disk_chart": disk_chart,
+    }
 
     changes_qs = ResourceSpecChange.objects.all()
     if alerts_only:
@@ -1099,9 +1152,63 @@ def capacity_view(request):
 
 @login_required
 def consumption_view(request):
-    group_by = request.GET.get("group_by", "node").strip().lower()
+    group_by = request.GET.get("group_by", request.POST.get("group_by", "node")).strip().lower()
     if group_by not in ("node", "owner", "tags"):
         group_by = "node"
+
+    if request.method == "POST":
+        if not is_operator_or_admin(request.user):
+            messages.error(request, "Permissão insuficiente para executar ações em recursos.")
+            return redirect(f"/consumption/?group_by={group_by}")
+        action = request.POST.get("action", "")
+        vmid = int(request.POST.get("vmid") or 0)
+        resource = get_object_or_404(Resource, vmid=vmid)
+        if action == "hold":
+            hours = max(1, int(request.POST.get("hours") or 24))
+            hold = TemporaryHold.objects.create(
+                resource=resource,
+                until=timezone.now() + timedelta(hours=hours),
+                reason="Hold rápido via Consumo & Standby",
+                created_by=request.user.username,
+            )
+            AuditLog.objects.create(
+                actor=request.user.username,
+                action="manual_hold",
+                entity=resource.proxmox_id,
+                after_state={"until": hold.until.isoformat(), "reason": hold.reason},
+                ip_address=request.META.get("REMOTE_ADDR"),
+            )
+            messages.success(request, f"Hold de {hours}h aplicado em VM/LXC {vmid}.")
+        elif action == "shutdown":
+            try:
+                client = build_client_from_settings()
+                upid = client.shutdown_resource(
+                    resource.node,
+                    resource.resource_type,
+                    resource.vmid,
+                    timeout=get_or_create_global_rule().shutdown_timeout_sec,
+                )
+                ActionLog.objects.create(
+                    resource=resource,
+                    vmid=resource.vmid,
+                    action="shutdown",
+                    actor=request.user.username,
+                    source=ActionLog.Source.MANUAL,
+                    reason="Shutdown rápido via Consumo & Standby",
+                    status="OK",
+                    upid=upid,
+                )
+                AuditLog.objects.create(
+                    actor=request.user.username,
+                    action="manual_shutdown",
+                    entity=resource.proxmox_id,
+                    after_state={"upid": upid},
+                    ip_address=request.META.get("REMOTE_ADDR"),
+                )
+                messages.success(request, f"Shutdown enviado para VM/LXC {vmid}.")
+            except ProxmoxAPIError as exc:
+                messages.error(request, f"Erro ao desligar VM/LXC {vmid}: {exc}")
+        return redirect(f"/consumption/?group_by={group_by}")
 
     groups = get_top_consumers(group_by=group_by)
     rule = get_or_create_global_rule()
@@ -1236,6 +1343,11 @@ def deletions_view(request):
         status=ExtensionToken.Status.SUBMITTED
     ).order_by("-used_at")
     default_schedule = (timezone.localtime(timezone.now()) + timedelta(days=7)).strftime("%Y-%m-%dT%H:%M")
+    try:
+        preselect_vmid = int(request.GET.get("preselect") or 0)
+    except ValueError:
+        preselect_vmid = 0
+    missing_public_url = not bool((rule.public_base_url or "").strip())
 
     return render(
         request,
@@ -1247,6 +1359,8 @@ def deletions_view(request):
             deletion_rows=deletion_rows,
             pending_extensions=pending_extensions,
             default_schedule=default_schedule,
+            preselect_vmid=preselect_vmid,
+            missing_public_url=missing_public_url,
         ),
     )
 

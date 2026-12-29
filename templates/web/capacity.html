@@ -53,47 +53,106 @@
   </div>
 </div>
 
+<style>
+  .chart-box { position: relative; border:1px solid var(--border); border-radius:var(--r-md); padding:14px; background:var(--surface-soft); }
+  .chart-dot { cursor: pointer; transition: r 0.12s ease; }
+  .chart-dot:hover { r: 7; }
+  .chart-tooltip {
+    position: absolute; pointer-events: none; z-index: 10; display: none;
+    background: var(--text); color: var(--surface); font-size: 12px; font-weight: 500;
+    padding: 5px 9px; border-radius: 6px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+</style>
+
 <div class="card">
-  <h3>Crescimento de Recursos Alocados ({{ days }} dias)</h3>
+  <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+    <h3 style="margin:0;">Crescimento de Recursos Alocados ({{ days }} dias)</h3>
+    <span style="font-size:12px; color:var(--muted);">Passe o mouse sobre os pontos para detalhes • Linha tracejada = capacidade física total</span>
+  </div>
   {% if chart_meta.has_data %}
   <div style="display:grid; gap:16px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));">
-    <div style="border:1px solid var(--border); border-radius:var(--r-md); padding:14px; background:var(--surface-soft);">
-      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+    <div class="chart-box">
+      <div class="row" style="justify-content:space-between; margin-bottom:6px;">
         <span class="mono-kicker">vCPU Total</span>
-        <strong>{{ chart_meta.latest_vcpu }} vCPU</strong>
+        <strong>{{ chart_meta.latest_vcpu }} vCPU{% if chart_meta.vcpu_chart.ref_value %} / {{ chart_meta.vcpu_chart.ref_value|floatformat:0 }} físicos{% endif %}</strong>
       </div>
-      <svg viewBox="0 0 640 160" style="width:100%; height:130px; display:block;">
-        <polyline fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{{ chart_meta.vcpu_points }}"/>
+      <div class="chart-tooltip"></div>
+      <svg viewBox="0 0 640 160" style="width:100%; height:140px; display:block;">
+        {% if chart_meta.vcpu_chart.ref_y %}
+        <line x1="20" y1="{{ chart_meta.vcpu_chart.ref_y }}" x2="620" y2="{{ chart_meta.vcpu_chart.ref_y }}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 5" opacity="0.7"/>
+        {% endif %}
+        <polyline fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{{ chart_meta.vcpu_chart.polyline }}"/>
+        {% for d in chart_meta.vcpu_chart.dots %}
+        <circle class="chart-dot" cx="{{ d.x }}" cy="{{ d.y }}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="1.5" data-tip="{{ d.date }}: {{ d.value }} vCPU{% if d.pct != None %} ({{ d.pct }}% físico){% endif %}"/>
+        {% endfor %}
       </svg>
       <div class="row" style="justify-content:space-between; font-size:11px; color:var(--muted);">
         <span>{{ chart_meta.first_date }}</span><span>{{ chart_meta.last_date }}</span>
       </div>
     </div>
-    <div style="border:1px solid var(--border); border-radius:var(--r-md); padding:14px; background:var(--surface-soft);">
-      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+
+    <div class="chart-box">
+      <div class="row" style="justify-content:space-between; margin-bottom:6px;">
         <span class="mono-kicker">RAM Total (GB)</span>
-        <strong>{{ chart_meta.latest_ram_gb }} GB</strong>
+        <strong>{{ chart_meta.latest_ram_gb }} GB{% if chart_meta.ram_chart.ref_value %} / {{ chart_meta.ram_chart.ref_value }} GB{% endif %}</strong>
       </div>
-      <svg viewBox="0 0 640 160" style="width:100%; height:130px; display:block;">
-        <polyline fill="none" stroke="var(--accent-blue)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{{ chart_meta.ram_points }}"/>
+      <div class="chart-tooltip"></div>
+      <svg viewBox="0 0 640 160" style="width:100%; height:140px; display:block;">
+        {% if chart_meta.ram_chart.ref_y %}
+        <line x1="20" y1="{{ chart_meta.ram_chart.ref_y }}" x2="620" y2="{{ chart_meta.ram_chart.ref_y }}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 5" opacity="0.7"/>
+        {% endif %}
+        <polyline fill="none" stroke="var(--accent-blue)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{{ chart_meta.ram_chart.polyline }}"/>
+        {% for d in chart_meta.ram_chart.dots %}
+        <circle class="chart-dot" cx="{{ d.x }}" cy="{{ d.y }}" r="4.5" fill="var(--accent-blue)" stroke="var(--surface)" stroke-width="1.5" data-tip="{{ d.date }}: {{ d.value }} GB{% if d.pct != None %} ({{ d.pct }}% físico){% endif %}"/>
+        {% endfor %}
       </svg>
       <div class="row" style="justify-content:space-between; font-size:11px; color:var(--muted);">
         <span>{{ chart_meta.first_date }}</span><span>{{ chart_meta.last_date }}</span>
       </div>
     </div>
-    <div style="border:1px solid var(--border); border-radius:var(--r-md); padding:14px; background:var(--surface-soft);">
-      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+
+    <div class="chart-box">
+      <div class="row" style="justify-content:space-between; margin-bottom:6px;">
         <span class="mono-kicker">Disco Total (GB)</span>
-        <strong>{{ chart_meta.latest_disk_gb }} GB</strong>
+        <strong>{{ chart_meta.latest_disk_gb }} GB{% if chart_meta.disk_chart.ref_value %} / {{ chart_meta.disk_chart.ref_value }} GB{% endif %}</strong>
       </div>
-      <svg viewBox="0 0 640 160" style="width:100%; height:130px; display:block;">
-        <polyline fill="none" stroke="var(--ink-plan-pro)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{{ chart_meta.disk_points }}"/>
+      <div class="chart-tooltip"></div>
+      <svg viewBox="0 0 640 160" style="width:100%; height:140px; display:block;">
+        {% if chart_meta.disk_chart.ref_y %}
+        <line x1="20" y1="{{ chart_meta.disk_chart.ref_y }}" x2="620" y2="{{ chart_meta.disk_chart.ref_y }}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 5" opacity="0.7"/>
+        {% endif %}
+        <polyline fill="none" stroke="var(--ink-plan-pro)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{{ chart_meta.disk_chart.polyline }}"/>
+        {% for d in chart_meta.disk_chart.dots %}
+        <circle class="chart-dot" cx="{{ d.x }}" cy="{{ d.y }}" r="4.5" fill="var(--ink-plan-pro)" stroke="var(--surface)" stroke-width="1.5" data-tip="{{ d.date }}: {{ d.value }} GB{% if d.pct != None %} ({{ d.pct }}% storage){% endif %}"/>
+        {% endfor %}
       </svg>
       <div class="row" style="justify-content:space-between; font-size:11px; color:var(--muted);">
         <span>{{ chart_meta.first_date }}</span><span>{{ chart_meta.last_date }}</span>
       </div>
     </div>
   </div>
+  <script>
+  (function () {
+    document.querySelectorAll('.chart-box').forEach(function (box) {
+      var tip = box.querySelector('.chart-tooltip');
+      box.querySelectorAll('.chart-dot').forEach(function (dot) {
+        dot.addEventListener('mouseenter', function () {
+          tip.textContent = dot.getAttribute('data-tip') || '';
+          tip.style.display = 'block';
+          var rect = box.getBoundingClientRect();
+          var drect = dot.getBoundingClientRect();
+          var left = Math.max(8, Math.min(rect.width - tip.offsetWidth - 8, drect.left - rect.left - tip.offsetWidth / 2));
+          var top = Math.max(8, drect.top - rect.top - tip.offsetHeight - 8);
+          tip.style.left = left + 'px';
+          tip.style.top = top + 'px';
+        });
+        dot.addEventListener('mouseleave', function () {
+          tip.style.display = 'none';
+        });
+      });
+    });
+  })();
+  </script>
   {% else %}
   <p style="color:var(--muted); margin:0;">Ainda não há pontos históricos suficientes. Execute uma coleta em Regras ou aguarde o próximo ciclo do scheduler.</p>
   {% endif %}
@@ -131,7 +190,7 @@
   <div class="row" style="justify-content:space-between; margin-bottom:12px;">
     <h3 style="margin:0;">Histórico de Alterações de Recursos (Diff Antes → Depois)</h3>
     <div class="row">
-      <a class="btn btn-sm {% if not alerts_only %}btn-secondary{% else %}btn-secondary{% endif %}" href="?node={{ selected_node }}&days={{ days }}{% if not alerts_only %}&alerts_only=1{% endif %}">
+      <a class="btn btn-sm btn-secondary" href="?node={{ selected_node }}&days={{ days }}{% if not alerts_only %}&alerts_only=1{% endif %}">
         {% if alerts_only %}Mostrar todas{% else %}Apenas alertas de superalocação{% endif %}
       </a>
     </div>

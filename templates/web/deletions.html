@@ -7,6 +7,15 @@
   {% if rule.dry_run %}<span class="badge badge-warn" style="margin-left:8px;">MODO DRY-RUN ATIVO (simulação)</span>{% endif %}
 </div>
 
+{% if missing_public_url %}
+<div class="msg msg-error" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+  <div>
+    <strong>URL pública não configurada:</strong> defina o domínio/URL pública da aplicação em <strong>Regras</strong> para que os e-mails de aviso contenham links completos e clicáveis de prorrogação.
+  </div>
+  <a class="btn btn-sm" href="{% url 'rules' %}#public-base-url">Configurar URL pública</a>
+</div>
+{% endif %}
+
 {% if pending_extensions %}
 <div class="card" style="border-color:var(--accent);">
   <h3 style="color:var(--accent);">Solicitações de Prorrogação Pendentes ({{ pending_extensions|length }})</h3>
@@ -61,17 +70,34 @@
       <button class="btn btn-warn btn-sm" type="submit">Simular ciclo (Dry-Run)</button>
     </form>
   </div>
-  <form method="post">
+  <form method="post" id="schedule-deletion-form">
     {% csrf_token %}
     <input type="hidden" name="action" value="schedule">
-    <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items:start;">
-      <label class="field" style="justify-content:flex-start; height:auto;">Selecionar VMs / Containers (Ctrl/Shift para múltiplos)
-        <select name="vmids" multiple size="8" required style="min-height:190px;">
+    <div style="display:grid; gap:18px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items:start;">
+      <div>
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <span style="font-size:12px; font-weight:500; color:var(--ink-filter);">Selecionar VMs / Containers</span>
+          <span class="badge badge-info" id="vm-selected-count">0 selecionada(s)</span>
+        </div>
+        <div class="row" style="margin-bottom:8px; gap:6px;">
+          <input type="text" id="vm-search-input" placeholder="Filtrar por VMID, nome, node, owner ou status..." style="flex:1; min-width:180px;">
+          <button type="button" class="btn btn-sm btn-secondary" id="vm-select-visible">Marcar visíveis</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="vm-clear-all">Limpar</button>
+        </div>
+        <div id="vm-checklist" style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:var(--r-sm); background:var(--surface-prompt); padding:6px;">
           {% for r in resources %}
-          <option value="{{ r.vmid }}">{{ r.vmid }} — {{ r.name|default:r.proxmox_id }} ({{ r.node }} / {{ r.status }} / {{ r.owner|default:"desconhecido" }})</option>
+          <label class="vm-check-item" data-search="{{ r.vmid }} {{ r.name|default:r.proxmox_id|lower }} {{ r.node|lower }} {{ r.status|lower }} {{ r.owner|default:'desconhecido'|lower }}" style="display:flex; align-items:center; gap:9px; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:13px;">
+            <input type="checkbox" name="vmids" value="{{ r.vmid }}" {% if preselect_vmid == r.vmid %}checked{% endif %}>
+            <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+              <strong>{{ r.vmid }}</strong> — {{ r.name|default:r.proxmox_id }}
+              <span style="color:var(--muted); font-size:12px;">({{ r.node }} • {{ r.status }} • {{ r.owner|default:"desconhecido" }})</span>
+            </span>
+          </label>
+          {% empty %}
+          <div style="padding:10px; color:var(--muted); font-size:13px;">Nenhuma VM ou Container disponível.</div>
           {% endfor %}
-        </select>
-      </label>
+        </div>
+      </div>
       <div style="display:flex; flex-direction:column; gap:12px;">
         <label class="field">Data e hora prevista da exclusão
           <input type="datetime-local" name="scheduled_for" value="{{ default_schedule }}" required>
@@ -89,6 +115,41 @@
     </div>
   </form>
 </div>
+<script>
+(function () {
+  var search = document.getElementById('vm-search-input');
+  var list = document.getElementById('vm-checklist');
+  var badge = document.getElementById('vm-selected-count');
+  var btnAll = document.getElementById('vm-select-visible');
+  var btnClear = document.getElementById('vm-clear-all');
+  if (!list) return;
+  function updateCount() {
+    var checked = list.querySelectorAll('input[type="checkbox"]:checked').length;
+    badge.textContent = checked + ' selecionada(s)';
+  }
+  search.addEventListener('input', function () {
+    var q = (this.value || '').trim().toLowerCase();
+    list.querySelectorAll('.vm-check-item').forEach(function (el) {
+      var hay = el.getAttribute('data-search') || '';
+      el.style.display = (!q || hay.indexOf(q) !== -1) ? 'flex' : 'none';
+    });
+  });
+  list.addEventListener('change', updateCount);
+  btnAll.addEventListener('click', function () {
+    list.querySelectorAll('.vm-check-item').forEach(function (el) {
+      if (el.style.display !== 'none') {
+        el.querySelector('input[type="checkbox"]').checked = true;
+      }
+    });
+    updateCount();
+  });
+  btnClear.addEventListener('click', function () {
+    list.querySelectorAll('input[type="checkbox"]').forEach(function (cb) { cb.checked = false; });
+    updateCount();
+  });
+  updateCount();
+})();
+</script>
 {% endif %}
 
 <div class="card">
