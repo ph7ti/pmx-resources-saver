@@ -1,24 +1,161 @@
 {% extends "web/base.html" %}
-{% load i18n %}
+{% load static i18n %}
 {% block title %}{% trans "Login" %} — pmx-resources-saver{% endblock %}
 {% block content %}
-<div class="card" style="max-width:400px; margin:80px auto;">
-  <h2 style="margin-top:0; color:var(--accent);">pmx-resources-saver</h2>
-  <p style="color:var(--muted); margin-top:-6px;">{% trans "Acesse o painel de gerenciamento Proxmox VE." %}</p>
-  <form method="post">
-    {% csrf_token %}
-    <div style="display:flex; flex-direction:column; gap:12px;">
-      <label class="field">{% trans "Usuário" %}
-        <input type="text" name="username" required autofocus>
-      </label>
-      <label class="field">{% trans "Senha" %}
-        <input type="password" name="password" required>
-      </label>
-      <label class="row" style="color:var(--muted); font-size:13px;">
-        <input type="checkbox" name="remember"> {% trans "Lembrar-me (14 dias)" %}
-      </label>
-      <button type="submit">{% trans "Entrar" %}</button>
+<style>
+  .auth-wrap {
+    min-height: calc(100vh - 64px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 400px;
+    padding: 36px 32px 30px;
+    border-radius: var(--r-xl, 16px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-2);
+  }
+  .auth-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+  }
+  .auth-icon-box {
+    width: 84px;
+    height: 84px;
+    border-radius: 20px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+  }
+  .auth-icon-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .auth-title {
+    margin: 2px 0 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    color: var(--text);
+  }
+  .auth-subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .auth-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 22px 0 20px;
+  }
+  .pw-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .pw-wrap input {
+    width: 100%;
+    padding-right: 40px;
+  }
+  .pw-toggle {
+    position: absolute;
+    right: 6px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm, 6px);
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .pw-toggle:hover {
+    background: var(--surface-2);
+    color: var(--text);
+    border-color: transparent;
+  }
+  .pw-toggle .icon-eye-off { display: none; }
+  .pw-toggle.is-visible .icon-eye { display: none; }
+  .pw-toggle.is-visible .icon-eye-off { display: block; }
+  .auth-submit {
+    width: 100%;
+    height: 40px;
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 4px;
+  }
+  .auth-footer {
+    margin-top: 18px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 0.02em;
+  }
+</style>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="auth-icon-box">
+        <img src="{% static 'img/icon.svg' %}" alt="pmx-resources-saver">
+      </div>
+      <h1 class="auth-title">pmx-resources-saver</h1>
+      <p class="auth-subtitle">{% trans "Acesse o painel de gerenciamento Proxmox VE." %}</p>
     </div>
-  </form>
+
+    <div class="auth-divider"></div>
+
+    <form method="post">
+      {% csrf_token %}
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <label class="field">{% trans "Usuário" %}
+          <input type="text" name="username" autocomplete="username" required autofocus>
+        </label>
+        <label class="field">{% trans "Senha" %}
+          <div class="pw-wrap">
+            <input type="password" id="login-password" name="password" autocomplete="current-password" required>
+            <button type="button" class="pw-toggle" id="pw-toggle" title="{% trans 'Mostrar/ocultar senha' %}" aria-label="{% trans 'Mostrar/ocultar senha' %}">
+              <svg class="icon-eye" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-eye-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+        </label>
+        <label class="row" style="color:var(--muted); font-size:13px; cursor:pointer;">
+          <input type="checkbox" name="remember"> {% trans "Lembrar-me (14 dias)" %}
+        </label>
+        <button type="submit" class="auth-submit">{% trans "Entrar" %}</button>
+      </div>
+    </form>
+  </div>
+  <div class="auth-footer">v1.0.0 &middot; MITNC License</div>
 </div>
+
+<script>
+  (function () {
+    var toggle = document.getElementById('pw-toggle');
+    var input = document.getElementById('login-password');
+    if (!toggle || !input) return;
+    toggle.addEventListener('click', function () {
+      var showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      toggle.classList.toggle('is-visible', !showing);
+    });
+  })();
+</script>
 {% endblock %}

@@ -1,20 +1,106 @@
 {% extends "web/base.html" %}
-{% block title %}Verificação MFA — pmx-resources-saver{% endblock %}
+{% load static i18n %}
+{% block title %}{% trans "Verificação MFA" %} — pmx-resources-saver{% endblock %}
 {% block content %}
-<div class="card" style="max-width:400px; margin:80px auto;">
-  <h2 style="margin-top:0;">Verificação MFA</h2>
-  <p style="color:var(--muted); margin-top:-6px;">
-    Informe o código de 6 dígitos do aplicativo autenticador para <strong>{{ pending_username }}</strong>.
-  </p>
-  <form method="post">
-    {% csrf_token %}
-    <div style="display:flex; flex-direction:column; gap:12px;">
-      <label class="field">Código TOTP (6 dígitos)
-        <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autofocus>
-      </label>
-      <button type="submit">Verificar e entrar</button>
-      <a class="btn btn-secondary" style="text-align:center;" href="{% url 'login' %}">Cancelar</a>
+<style>
+  .auth-wrap {
+    min-height: calc(100vh - 64px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 400px;
+    padding: 36px 32px 30px;
+    border-radius: var(--r-xl, 16px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-2);
+  }
+  .auth-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+  }
+  .auth-icon-box {
+    width: 84px;
+    height: 84px;
+    border-radius: 20px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+  }
+  .auth-icon-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .auth-title {
+    margin: 2px 0 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    color: var(--text);
+  }
+  .auth-subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .auth-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 22px 0 20px;
+  }
+  .auth-submit {
+    width: 100%;
+    height: 40px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .auth-footer {
+    margin-top: 18px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 0.02em;
+  }
+</style>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="auth-icon-box">
+        <img src="{% static 'img/icon.svg' %}" alt="pmx-resources-saver">
+      </div>
+      <h1 class="auth-title">{% trans "Verificação MFA" %}</h1>
+      <p class="auth-subtitle">
+        Informe o código de 6 dígitos do aplicativo autenticador para <strong>{{ pending_username }}</strong>.
+      </p>
     </div>
-  </form>
+
+    <div class="auth-divider"></div>
+
+    <form method="post">
+      {% csrf_token %}
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <label class="field">Código TOTP (6 dígitos)
+          <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" style="text-align:center; letter-spacing:6px; font-size:18px; font-weight:600;" required autofocus>
+        </label>
+        <button type="submit" class="auth-submit">Verificar e entrar</button>
+        <a class="btn btn-secondary" style="width:100%; text-align:center;" href="{% url 'login' %}">Cancelar</a>
+      </div>
+    </form>
+  </div>
+  <div class="auth-footer">v1.0.0 &middot; MITNC License</div>
 </div>
 {% endblock %}
